@@ -321,6 +321,23 @@ impl DocState {
     /// so a projection or index failure is logged and swallowed — it must
     /// never turn a successful save into an HTTP error.
     pub fn project_to_kb(&self, user_id: &str, doc_id: &str, title: &str, content: &str) {
+        self.project_to_kb_classified(user_id, doc_id, title, content, None);
+    }
+
+    /// Project a saved document into the KB unless its classification forbids
+    /// search excerpts. Confidential/restricted sources are removed instead.
+    pub fn project_to_kb_classified(
+        &self,
+        user_id: &str,
+        doc_id: &str,
+        title: &str,
+        content: &str,
+        classification: Option<&serde_json::Value>,
+    ) {
+        if crate::search_visibility::classification_blocks_search(classification) {
+            self.remove_from_kb(doc_id);
+            return;
+        }
         // #2499 — an edit re-projects the document; drop the previous chunks first
         // so removed/renamed clauses stop matching (the browser UAT found stale hits).
         self.remove_from_kb(doc_id);

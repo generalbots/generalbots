@@ -10,8 +10,8 @@ const source = fs.readFileSync(path.join(__dirname, "../terminal/modules/01_vm_p
 assert.match(source, /String\(o\.status \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'running'/);
 assert.doesNotMatch(source, /\/run\/i\.test\(o\.label/);
 
-const running = source.match(/const running = list\.find\(function \(o\) \{[\s\S]*?\n            \}\);/);
-const preferredAgent = source.match(/const preferredAgent = agent\.find\(function \(o\) \{[\s\S]*?\n            \}\);/);
+const running = source.match(/const running = list\.find\(function \(o\) \{[\s\S]*?\n\s*\}\);/);
+const preferredAgent = source.match(/const preferredAgent = agent\.find\(function \(o\) \{[\s\S]*?\n\s*\}\);/);
 assert.ok(running && preferredAgent, "running VM preference checks remain available");
 const context = {};
 vm.runInNewContext("this.findRunning = function (list) { " + running[0] + " return running; };" +

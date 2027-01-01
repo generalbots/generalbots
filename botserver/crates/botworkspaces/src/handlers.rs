@@ -142,6 +142,10 @@ pub(crate) async fn create_workspace(
         invited_by: None,
     }];
 
+    if let Err(error) = seed_organization_home(&mut conn, id, user_id) {
+        log::warn!("failed to seed Organization Home for new workspace {id}: {error}");
+    }
+
     let workspace = db_to_workspace(db_workspace, members, vec![]);
     Ok(Json(workspace))
 }

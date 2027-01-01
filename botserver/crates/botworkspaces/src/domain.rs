@@ -104,6 +104,12 @@ pub struct WorkspaceSettings {
     pub enable_gb_assist: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gb_bot_id: Option<Uuid>,
+    /// Default landing app for workspace members ("organization_home"/"workspace").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_landing: Option<String>,
+    /// Optional admin-only landing override for this workspace.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_landing_admin: Option<String>,
 }
 
 pub(crate) fn default_true() -> bool {

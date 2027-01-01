@@ -170,7 +170,9 @@ async fn apply_item(
         None => ("applied".to_string(), 1),
     };
     artifacts::write_artifact(state, scope, item, version).await?;
-    if !item.blocked_from_shared {
+    if item.blocked_from_shared {
+        artifacts::block_kb_document(state, scope, item).await;
+    } else {
         artifacts::index_kb(state, scope, import_id, item, &version.to_string()).await;
     }
     let now = Utc::now().to_rfc3339_opts(SecondsFormat::Secs, true);

@@ -75,6 +75,9 @@ pub struct ProductConfig {
     /// The app that opens automatically when the suite loads (e.g. "chat").
     pub suite_default_app: Option<String>,
 
+    /// Optional admin-only default landing app override (role-aware landing).
+    pub suite_default_app_admin: Option<String>,
+
     /// Apps the profile hides even though they remain compiled and routed
     /// (e.g. the desktop edition hides integrations and automations). Unlike
     /// `apps`, this is an explicit deny list: a hidden app is never advertised
@@ -244,6 +247,16 @@ theme=dark
         let config = ProductConfig::parse("apps=chat").unwrap();
         assert!(config.get_preview_apps().is_empty());
         assert!(!config.is_app_preview("chat"));
+    }
+
+    #[test]
+    fn test_role_aware_default_landing_is_parsed() {
+        let config = ProductConfig::parse(
+            "apps=chat,workspace\nsuite_default_app=workspace\nsuite_default_app_admin=settings",
+        )
+        .unwrap();
+        assert_eq!(config.suite_default_app.as_deref(), Some("workspace"));
+        assert_eq!(config.suite_default_app_admin.as_deref(), Some("settings"));
     }
 
     #[test]

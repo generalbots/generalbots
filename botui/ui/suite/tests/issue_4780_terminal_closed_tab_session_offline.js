@@ -81,6 +81,10 @@ const context = {
 };
 context.window.window = context.window;
 vm.runInNewContext(
+  fs.readFileSync("botui/ui/suite/terminal/modules/02a_terminal_connection.js", "utf8"),
+  context
+);
+vm.runInNewContext(
   fs.readFileSync("botui/ui/suite/terminal/modules/02_terminal_tabs.js", "utf8"),
   context
 );

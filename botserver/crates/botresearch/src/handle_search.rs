@@ -75,6 +75,10 @@ pub async fn handle_search<S: ResearchState>(
         Vec::new()
     });
 
+    let results: Vec<KbDocumentRow> = results
+        .into_iter()
+        .filter(row_visible_in_search)
+        .collect();
     let llm = state.llm_provider();
 
     // When the LLM is available, synthesize a real RAG answer with citations.

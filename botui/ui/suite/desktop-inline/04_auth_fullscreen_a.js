@@ -244,13 +244,36 @@
                 }
                 if (window.wm) {
                     try {
-                        var defaultAppId = (window.productConfig && window.productConfig.suite_default_app) || "chat";
+                        var session = window.__GB_SESSION__ || {};
+                        var roleNames = Array.isArray(session.roles) ? session.roles : [];
+                        var isAdmin = String(session.role || "").toLowerCase() === "admin" ||
+                            roleNames.some(function (role) { return String(role || "").toLowerCase() === "admin"; });
+                        var product = window.productConfig || {};
+                        var workspaceLanding = "";
+                        try {
+                            var contextResponse = await fetch("/api/ui/workspaces/current/context", {
+                                credentials: "same-origin",
+                                cache: "no-store",
+                                headers: { Accept: "application/json" }
+                            });
+                            if (contextResponse.ok) {
+                                var workspaceContext = await contextResponse.json();
+                                workspaceLanding = (workspaceContext && workspaceContext.effective_default_landing) || "";
+                            }
+                        } catch (contextError) {
+                            workspaceLanding = "";
+                        }
+                        var defaultAppId = workspaceLanding ||
+                            (isAdmin && product.suite_default_app_admin) ||
+                            product.suite_default_app || "chat";
                         var defaultEntry = (window.APPS_REGISTRY || []).find(function(a) { return a.id === defaultAppId; });
                         if (!defaultEntry) {
                             defaultEntry = {
                                 id: defaultAppId,
                                 title: defaultAppId.charAt(0).toUpperCase() + defaultAppId.slice(1),
-                                hxGet: "/suite/partials/" + defaultAppId + ".html",
+                                hxGet: defaultAppId === "workspace"
+                                    ? "/suite/workspace/workspace.html"
+                                    : "/suite/partials/" + defaultAppId + ".html",
                             };
                         }
                         const initialApp = routeApp || defaultEntry;

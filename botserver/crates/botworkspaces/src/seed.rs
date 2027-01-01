@@ -143,7 +143,7 @@ fn roadmap_blocks() -> serde_json::Value {
     ])
 }
 
-fn welcome_blocks() -> serde_json::Value {
+pub(crate) fn welcome_blocks() -> serde_json::Value {
     serde_json::json!([
         {"type": "heading1", "content": "Organization Home"},
         {"type": "callout", "content": "Pinned apps, policies, knowledge search, recent XRM intelligence and quick actions in one editable Workspace page."},
@@ -173,7 +173,7 @@ fn welcome_blocks() -> serde_json::Value {
     ])
 }
 
-fn welcome_properties() -> serde_json::Value {
+pub(crate) fn welcome_properties() -> serde_json::Value {
     serde_json::json!({"layout": "magazine", "welcome": true, "org_home": true, "show_on_desktop": true})
 }
 

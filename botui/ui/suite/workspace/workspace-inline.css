@@ -663,6 +663,25 @@
     text-align: left;
 }
 
+.workspace-app .workspace-org-home-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+}
+
+.workspace-app .workspace-org-home-head > div {
+    min-width: 0;
+    flex: 1 1 16rem;
+}
+
+.workspace-app .workspace-org-home-head .btn-secondary {
+    min-height: 2.5rem;
+    max-width: 100%;
+    white-space: normal;
+}
+
 .workspace-app .workspace-org-home h2 {
     margin: 0 0 var(--id-space-1);
     font-size: var(--id-text-lg, 1.125rem);
@@ -780,5 +799,42 @@
     }
     .workspace-app .empty-state {
         justify-content: flex-start;
+    }
+}
+
+@media (max-width: 400px) {
+    .workspace-app .empty-state {
+        padding: var(--id-space-4) var(--id-space-2);
+    }
+    .workspace-app .workspace-org-home-card {
+        padding: var(--id-space-2);
+    }
+    .workspace-app .workspace-org-home-search input,
+    .workspace-app .workspace-org-home-search button,
+    .workspace-app .workspace-home-link,
+    .workspace-app .workspace-org-home-head .btn-secondary {
+        width: 100%;
+        flex-basis: 100%;
+    }
+    .workspace-app .workspace-kb-search-results,
+    .workspace-app .workspace-xrm-recent-list {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 360px) {
+    .workspace-app .workspace-org-home {
+        max-width: 100%;
+    }
+    .workspace-app .workspace-org-home-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .workspace-app .workspace-org-home-card,
+    .workspace-app .workspace-search-hit,
+    .workspace-app .workspace-xrm-recent-item {
+        overflow-wrap: anywhere;
+    }
+    .workspace-app .workspace-org-home-head > div {
+        flex-basis: 100%;
     }
 }

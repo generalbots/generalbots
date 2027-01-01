@@ -43,13 +43,19 @@ pub async fn reindex_persisted_documents(state: &DocState) -> usize {
         };
         match load_document_from_drive(state, owner, doc_id).await {
             Ok(Some(document)) => {
-                state.project_to_kb(
+                let blocked = crate::search_visibility::classification_blocks_search(
+                    document.classification.as_ref(),
+                );
+                state.project_to_kb_classified(
                     &document.owner_id,
                     &document.id,
                     &document.title,
                     &document.content,
+                    document.classification.as_ref(),
                 );
-                indexed += 1;
+                if !blocked {
+                    indexed += 1;
+                }
             }
             Ok(None) => {}
             Err(_) => failed += 1,

@@ -180,6 +180,10 @@ pub(super) async fn index_kb(
     if !matches!(item.destination, Destination::Docs | Destination::Kb) {
         return;
     }
+    if item.blocked_from_shared {
+        block_kb_document(state, scope, item).await;
+        return;
+    }
     let chunks = kb_chunks(item);
     record_kb_document(state, scope, import_id, item, version, &chunks);
     if let Some(stored) = state
@@ -196,6 +200,41 @@ pub(super) async fn index_kb(
                 &chunks,
             );
         }
+    }
+}
+
+/// Confidential or blocked imports must not remain searchable after a
+/// re-import: evict the live projection and remove the persisted KB citation
+/// row for this document (#4542).
+pub(super) async fn block_kb_document(
+    state: &Arc<AppState>,
+    scope: &TenantScope,
+    item: &DocumentPlanItem,
+) {
+    if let Some(stored) = state
+        .extensions
+        .get::<Arc<botdocs::state::DocState>>()
+        .await
+    {
+        let docs_state: Arc<botdocs::state::DocState> = (*stored).clone();
+        docs_state.remove_ingested_document(&item.document_id, &item.metadata.source_path);
+    }
+    let Ok(mut conn) = state.conn.get() else {
+        log::warn!("document KB row cleanup skipped: database pool unavailable");
+        return;
+    };
+    let id = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_URL, item.document_id.as_bytes());
+    if let Err(error) = diesel::sql_query(
+        "DELETE FROM kb_documents WHERE id = $1 AND bot_id = $2",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(id)
+    .bind::<diesel::sql_types::Uuid, _>(scope.bot_id)
+    .execute(&mut conn)
+    {
+        log::warn!(
+            "document KB row cleanup failed for {}: {error}",
+            item.metadata.source_path
+        );
     }
 }
 
@@ -307,7 +346,7 @@ fn record_kb_document(
         "format": &item.metadata.format,
         "destination": item.destination.key(),
         "kind": item.kind.key(),
-        "blocked_from_shared": false,
+        "blocked_from_shared": item.blocked_from_shared,
         "citation": citation,
         "excerpt": excerpt,
         "answer": answer,

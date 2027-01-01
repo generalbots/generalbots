@@ -56,6 +56,7 @@ mod handlers;
 mod handlers_collab;
 mod handlers_pages;
 mod models;
+mod org_home;
 mod page_move;
 #[cfg(test)]
 #[path = "page_move_tests.rs"]
@@ -93,6 +94,7 @@ pub(crate) use handlers::*;
 pub(crate) use handlers_collab::*;
 pub(crate) use handlers_pages::*;
 pub use models::*;
+pub(crate) use org_home::*;
 pub use page_move::*;
 pub use page_ops::*;
 pub use pages::*;
@@ -121,6 +123,14 @@ pub fn configure_workspaces_routes() -> Router<Arc<WorkspacesState>> {
         .route(
             "/api/workspaces/:workspace_id/members/:user_id",
             delete(remove_member),
+        )
+        .route(
+            "/api/workspaces/:workspace_id/org-home",
+            post(workspace_org_home_seed),
+        )
+        .route(
+            "/api/workspaces/:workspace_id/landing",
+            put(workspace_landing_update),
         )
         .route("/api/workspaces/:workspace_id/search", get(search_pages))
         .route(

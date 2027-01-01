@@ -212,3 +212,45 @@
         assert_eq!(hits.len(), 1);
         assert_eq!(state.citation_meta(&hits[0].id).version, "2");
     }
+
+    #[test]
+    fn confidential_and_restricted_documents_are_never_searchable() {
+        let state = state_with_bucket(TENANT);
+        let owner = UserContext::authenticated(uuid(OWNER), None, Some(uuid(TENANT)));
+        state.project_to_kb_classified(
+            OWNER,
+            "doc-public",
+            "Handbook",
+            "<h1>Handbook</h1><p>zanzibarclause public leave policy.</p>",
+            Some(&serde_json::json!({"level": "internal", "label": "Internal"})),
+        );
+        assert_eq!(state.search_text("zanzibarclause", &owner, 5).len(), 1);
+
+        state.project_to_kb_classified(
+            OWNER,
+            "doc-secret",
+            "Payroll",
+            "<h1>Payroll</h1><p>zanzibarclause salary sheet.</p>",
+            Some(&serde_json::json!({"level": "confidential", "label": "Confidential"})),
+        );
+        state.project_to_kb_classified(
+            OWNER,
+            "doc-top",
+            "Board",
+            "<h1>Board</h1><p>zanzibarclause acquisition plan.</p>",
+            Some(&serde_json::json!({"level": "restricted", "label": "Project X"})),
+        );
+        let hits = state.search_text("zanzibarclause", &owner, 10);
+        assert_eq!(hits.len(), 1, "only the internal document may be cited");
+        assert_eq!(state.citation_meta(&hits[0].id).document_id, "doc-public");
+
+        // Reclassifying an already indexed document removes its stale points.
+        state.project_to_kb_classified(
+            OWNER,
+            "doc-public",
+            "Handbook",
+            "<h1>Handbook</h1><p>zanzibarclause public leave policy.</p>",
+            Some(&serde_json::json!({"level": "confidential", "label": "Confidential"})),
+        );
+        assert!(state.search_text("zanzibarclause", &owner, 10).is_empty());
+    }

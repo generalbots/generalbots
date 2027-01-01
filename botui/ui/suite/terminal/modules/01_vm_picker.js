@@ -187,6 +187,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             if (!data || !data.has_vm || !data.vm_name) return [];
             return [{
                 container: data.vm_name,
+                status: data.status || '',
                 label: t('terminal-vm-workspace', 'Workspace VM') + (data.status && data.status !== 'running' ? ' (' + data.status + ')' : ''),
             }];
         }).catch(function () { return []; });
@@ -208,6 +209,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
                         return vms.map(function (v) {
                             return {
                                 container: v.container_name || '',
+                                status: v.status || '',
                                 label: (p.name || pid).substring(0, 24) + ' · ' + (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
                             };
                         });
@@ -222,8 +224,13 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
                 agent.forEach(function (o) { if (o.container) flat.push(o); });
                 groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
                 const list = flat.filter(function (o) { return o.container; });
-                const running = list.find(function (o) { return /run/i.test(o.label || ''); });
-                const pref = agent[0] || running || list[0] || null;
+                const running = list.find(function (o) {
+                    return String(o.status || '').trim().toLowerCase() === 'running';
+                });
+                const preferredAgent = agent.find(function (o) {
+                    return String(o.status || '').trim().toLowerCase() === 'running';
+                });
+                const pref = preferredAgent || running || agent[0] || list[0] || null;
                 fillVmSelect(list, pref ? pref.container : null, false);
             });
         }).catch(function () {

@@ -49,6 +49,7 @@
         let switchingVm = false;
         let connecting = false;
         let currentSessionId = null;
+        let disposed = false;
 
         function transport() {
             return window.GBTerminalAuth || null;
@@ -75,6 +76,7 @@
         }
 
         function connect(forceRefresh) {
+            if (disposed) return;
             if (forceRefresh && app._vm && typeof app._vm.refresh === 'function') {
                 setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
                 Promise.resolve(app._vm.refresh()).then(doConnect, doConnect);
@@ -83,13 +85,19 @@
             if (!app._vm.isReady()) {
                 setTermStatus(t('terminal-resolving-vm', 'Resolving VM…'), 'loading');
                 const wait = setInterval(function () {
+                    if (disposed) {
+                        clearInterval(wait);
+                        clearTimeout(timeout);
+                        return;
+                    }
                     if (app._vm.isReady()) {
                         clearInterval(wait);
+                        clearTimeout(timeout);
                         doConnect();
                     }
                 }, 150);
-                setTimeout(function () {
-                    if (app._vm.isReady()) return;
+                const timeout = setTimeout(function () {
+                    if (disposed || app._vm.isReady()) return;
                     clearInterval(wait);
                     wsStatus.textContent = 'WS: —';
                     setTermStatus(t('terminal-unavailable', 'Unavailable'), 'error');
@@ -101,6 +109,7 @@
         }
 
         function doConnect() {
+            if (disposed) return;
             setTermStatus(t('terminal-connecting', 'Connecting...'), 'connecting');
             const unavailable = app._vm.capabilityMessage();
             if (unavailable) {
@@ -143,6 +152,10 @@
                 })
                 .then(function (result) {
                     connecting = false;
+                    if (disposed) {
+                        if (result && result.data && result.data.id) releaseSession(result.data.id);
+                        return;
+                    }
                     if (!result.ok || !result.data || !result.data.id) {
                         console.error('Terminal create failed:', result.status, result.data);
                         wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
@@ -159,6 +172,7 @@
                 })
                 .catch(function (e) {
                     connecting = false;
+                    if (disposed) return;
                     wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
                     setTermStatus(t('terminal-start-failed', 'Failed to start terminal'), 'error');
                     console.error('Terminal create request failed:', e);
@@ -167,6 +181,10 @@
         }
 
         function openSocket(sessionId, capability) {
+            if (disposed) {
+                releaseSession(sessionId);
+                return;
+            }
             if (openTimer) clearTimeout(openTimer);
             openTimer = null;
             if (currentSessionId && currentSessionId !== sessionId) {
@@ -175,12 +193,14 @@
             currentSessionId = sessionId;
             ws = new WebSocket(app._vm.getWsUrl(sessionId, capability));
             ws.onopen = function() {
+                if (disposed) { ws.close(); return; }
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-connected', 'Connected');
                 setTermStatus(t('terminal-connected', 'Connected'), 'connected');
                 fitAddon.fit();
                 ws.send('resize ' + terminal.cols + ' ' + terminal.rows);
             };
             ws.onmessage = function(event) {
+                if (disposed) return;
                 try {
                     var data = JSON.parse(event.data);
                     if (data.type === 'output') {
@@ -203,6 +223,7 @@
                 }
             };
             ws.onclose = function() {
+                if (disposed) return;
                 if (openTimer) clearTimeout(openTimer);
                 openTimer = null;
                 if (switchingVm) {
@@ -219,12 +240,13 @@
                 reconnectTimer = setTimeout(function () { connect(true); }, 3000);
             };
             ws.onerror = function() {
+                if (disposed) return;
                 wsStatus.textContent = 'WS: ' + t('terminal-ws-error', 'Error');
                 setTermStatus(t('terminal-ws-error', 'Error'), 'error');
             };
             openTimer = setTimeout(function () {
                 openTimer = null;
-                if (ws && ws.readyState !== WebSocket.OPEN) {
+                if (!disposed && ws && ws.readyState !== WebSocket.OPEN) {
                     wsStatus.textContent = 'WS: ' + t('terminal-ws-timeout', 'Timeout');
                     setTermStatus(t('terminal-ws-timeout', 'Timeout'), 'error');
                     try { ws.close(); } catch (ignore) { window.gbLogError ? gbLogError(ignore, "onerror") : console.error("onerror", ignore); }
@@ -263,6 +285,7 @@
             reconnectTimer: reconnectTimer,
             visible: index === deps.activeTab(),
             reconnect: function () {
+                if (disposed) return;
                 switchingVm = true;
                 if (reconnectTimer) clearTimeout(reconnectTimer);
                 if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
@@ -272,8 +295,15 @@
                 }
             },
             cleanup: function() {
-                if (reconnectTimer) clearTimeout(reconnectTimer);
+                disposed = true;
                 if (openTimer) clearTimeout(openTimer);
+                openTimer = null;
+                if (reconnectTimer) clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+                if (currentSessionId) {
+                    releaseSession(currentSessionId);
+                    currentSessionId = null;
+                }
                 if (ws) ws.close();
                 observer.disconnect();
                 terminal.dispose();

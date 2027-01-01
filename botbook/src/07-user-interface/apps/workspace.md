@@ -13,10 +13,25 @@ resolve a discussion and **Versions** to inspect snapshots before restoring.
 When no page is selected, Workspace shows shortcuts for enabled apps along
 with Organization Home blocks: policies and handbook links, cited knowledge
 base search, recent XRM intelligence, quick actions and pinned folders. These
-blocks reuse the launcher visibility and server permission checks; hidden apps
-and unauthorized records are omitted. The Home page seeded for the sample
-workspace carries the same Organization Home content and remains editable by
-workspace admins.
+blocks reuse the launcher visibility and server permission checks; hidden apps,
+confidential records and unauthorized content are omitted. Search cites Docs/KB
+and Research results without exposing document bodies or confidential items.
+
+New workspaces, and the first workspace created for a branch, receive an
+editable **Organization Home** page automatically. A workspace owner or admin
+can create the same page in an existing workspace from the Organization Home
+button, or with `POST /api/ui/workspaces/current/org-home` (or
+`POST /api/workspaces/:workspace_id/org-home`); non-admin roles receive 403.
+`GET /api/ui/workspaces/current/context` reports the caller's workspace role,
+whether admin seeding is allowed, the Organization Home page id and the
+workspace's default landing. Workspace owners/admins can configure employee and
+admin landings for their workspace in Workspace settings or with
+`PUT /api/ui/workspaces/current/landing` (or
+`PUT /api/workspaces/:workspace_id/landing`); non-admin roles receive 403. The
+shell prefers the workspace's role-aware landing and otherwise falls back to
+the product file's `suite_default_app` and optional
+`suite_default_app_admin` override. Admins can edit the seeded page like any
+other workspace page.
 
 ## Sample workspace
 

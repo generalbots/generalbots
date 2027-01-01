@@ -41,11 +41,7 @@ fn chunks_from_kb_metadata(
     let Some(metadata) = metadata else {
         return Vec::new();
     };
-    if metadata
-        .get("blocked_from_shared")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
+    if crate::search_visibility::metadata_blocks_search(Some(metadata)) {
         return Vec::new();
     }
     if let Some(stored) = metadata.get("chunks").and_then(Value::as_array) {

@@ -57,6 +57,85 @@ fn score_row(tokens: &[String], row: &KbDocumentRow) -> usize {
         .count()
 }
 
+fn level_blocks_search(raw: &str) -> bool {
+    let level = raw.trim().to_ascii_lowercase().replace(['_', '-'], " ");
+    match level.as_str() {
+        "public" | "internal" | "unclassified" | "open" | "shareable" | "general"
+        | "company" | "company internal" | "" => false,
+        _ => true,
+    }
+}
+
+fn classification_blocks_search(classification: Option<&Value>) -> bool {
+    let Some(value) = classification else {
+        return false;
+    };
+    match value {
+        Value::String(text) => level_blocks_search(text),
+        Value::Object(map) => {
+            if map.get("searchable").and_then(Value::as_bool) == Some(false)
+                || map.get("allowSearchExcerpt").and_then(Value::as_bool) == Some(false)
+            {
+                return true;
+            }
+            match map.get("level") {
+                Some(Value::String(level)) => level_blocks_search(level),
+                Some(other) if !other.is_null() => true,
+                _ => false,
+            }
+        }
+        _ => false,
+    }
+}
+
+fn metadata_blocks_search(metadata: Option<&Value>) -> bool {
+    let Some(metadata) = metadata else {
+        return false;
+    };
+    if metadata
+        .get("blocked_from_shared")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+        || metadata
+            .get("restricted")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    {
+        return true;
+    }
+    if metadata
+        .get("searchable")
+        .and_then(Value::as_bool)
+        .map(|value| !value)
+        .unwrap_or(false)
+    {
+        return true;
+    }
+    for key in [
+        "classification",
+        "classificationLevel",
+        "classification_level",
+        "classificationLabel",
+    ] {
+        if let Some(value) = metadata.get(key) {
+            if key == "classificationLabel" {
+                if value.as_str().is_some_and(level_blocks_search) {
+                    return true;
+                }
+                continue;
+            }
+            if classification_blocks_search(Some(value)) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub fn row_visible_in_search(row: &KbDocumentRow) -> bool {
+    !metadata_blocks_search(row.metadata.as_ref())
+}
+
 pub(super) fn metadata_str(row: &KbDocumentRow, keys: &[&str]) -> String {
     let Some(metadata) = row.metadata.as_ref() else {
         return String::new();
@@ -125,6 +204,11 @@ pub async fn handle_api_search<S: ResearchState>(
         log::warn!("Research API task failed: {error}");
         Vec::new()
     });
+
+    let rows: Vec<KbDocumentRow> = rows
+        .into_iter()
+        .filter(row_visible_in_search)
+        .collect();
 
     if text.is_empty() {
         let total = rows.len();
@@ -221,11 +305,36 @@ pub async fn handle_api_search<S: ResearchState>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn query_tokens_drop_stopwords_and_dedupe() {
         let tokens = query_tokens("What is the vacation policy policy?");
         assert_eq!(tokens, vec!["policy".to_string(), "vacation".to_string()]);
         assert!(query_tokens("zzzz_absent_policy_4543").len() == 1);
+    }
+
+    fn row(metadata: Value) -> KbDocumentRow {
+        KbDocumentRow {
+            id: "row".to_string(),
+            file_path: "/kb/policy.md".to_string(),
+            collection_name: "Policies".to_string(),
+            metadata: Some(metadata),
+        }
+    }
+
+    #[test]
+    fn confidential_and_blocked_rows_are_excluded_from_research_search() {
+        assert!(row_visible_in_search(&row(json!({"summary": "Annual leave"}))));
+        assert!(row_visible_in_search(&row(json!({"classification": "internal"}))));
+        assert!(!row_visible_in_search(&row(json!({
+            "classification": {"level": "confidential", "label": "Confidential"}
+        }))));
+        assert!(!row_visible_in_search(&row(json!({
+            "classification": "restricted"
+        }))));
+        assert!(!row_visible_in_search(&row(json!({
+            "blocked_from_shared": true, "summary": "Payroll"
+        }))));
     }
 }
