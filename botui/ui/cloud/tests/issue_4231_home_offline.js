@@ -64,6 +64,10 @@ test("paused bots have an explicit state and no launch or copy actions", functio
 test("narrow layouts stack lead cards and preserve readable actions", function () {
   assert(/@media \(max-width: 820px\)[\s\S]*?\.chfb-lead-grid\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/.test(css),
     "lead cards stack on narrow screens");
+  assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-lead-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0, 1fr\)\)/.test(css),
+    "bot and Create remain side by side at phone width");
+  assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-first-bot\s*\{[^}]*min-inline-size:\s*0/.test(css),
+    "phone-width bot tile can shrink without pushing Create offscreen");
   assert(/@media \(max-width: 420px\)[\s\S]*?\.chfb-standard-actions[\s\S]*?flex-direction:\s*column/.test(css),
     "invitation actions stack on small screens");
 });
