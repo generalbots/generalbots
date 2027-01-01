@@ -418,3 +418,74 @@ pub(crate) fn record_paid_invoice(pool: &DbPool, invoice_id: Uuid) {
         pool, invoice_id, invoice_id, CommercialEventKind::PaymentSettled, invoice_id, None,
     );
 }
+
+/// Records a dated seller-side event for a Private Cloud deployment. The
+/// deployment is already bound to its buyer branch and active seller
+/// relationship, so no identifier is guessed from the offer or seller label.
+/// Projection failures never block or roll back provisioning.
+pub(crate) fn record_provisioning_event(
+    pool: &DbPool,
+    deployment: &crate::private_cloud_deployment::PrivateCloudDeployment,
+    kind: CommercialEventKind,
+    source_id: Uuid,
+) -> Result<(), String> {
+    use diesel::OptionalExtension;
+    if !matches!(
+        kind,
+        CommercialEventKind::ProvisioningStarted | CommercialEventKind::ProvisioningFailed
+    ) {
+        return Err("Only provisioning lifecycle events are accepted".to_string());
+    }
+    let mut conn = pool.get().map_err(|e| format!("DB pool: {e}"))?;
+    let mut event = bound_event(&mut conn, deployment.branch_id, None, kind, source_id)?;
+
+    #[derive(QueryableByName)]
+    struct ProfileRow {
+        #[diesel(sql_type = Text)]
+        name: String,
+        #[diesel(sql_type = Nullable<Text>)]
+        email: Option<String>,
+    }
+    let profile = diesel::sql_query(
+        "SELECT COALESCE(q.contact_name, o.name, 'Customer')::text AS name, \
+                q.contact_email::text AS email \
+           FROM organizations o \
+           LEFT JOIN private_cloud_quote_requests q ON q.id = $2 \
+          WHERE o.org_id = $1 LIMIT 1",
+    )
+    .bind::<DieselUuid, _>(deployment.org_id)
+    .bind::<Nullable<DieselUuid>, _>(deployment.quote_request_id)
+    .get_result::<ProfileRow>(&mut conn)
+    .optional()
+    .ok()
+    .flatten();
+
+    event.source = "private_cloud".to_string();
+    event.customer_name = profile
+        .as_ref()
+        .map(|row| row.name.clone())
+        .unwrap_or_else(|| format!("Customer {}", deployment.org_id));
+    event.customer_email = profile
+        .and_then(|row| row.email)
+        .unwrap_or_default();
+    event.purchase_intent_key = deployment
+        .quote_request_id
+        .map(|id| format!("request:{id}"));
+    event.amount = deployment
+        .cost_cents
+        .map(|cents| cents as f64 / 100.0);
+    event.currency = Some(botbilling::commerce::normalize_currency(&deployment.currency));
+    event.requirements = json!({
+        "offer_id": deployment.offer_id,
+        "sku": deployment.sku,
+        "region": deployment.region,
+        "deployment_mode": deployment.deployment_mode,
+    });
+    event.payload = json!({
+        "deployment_id": deployment.id,
+        "offer_id": deployment.offer_id,
+        "status": deployment.status,
+    });
+    event.occurred_at = deployment.updated_at;
+    publish(&mut conn, &event)
+}

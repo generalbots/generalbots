@@ -121,6 +121,14 @@ pub async fn provision_after_gate(
             action: DeploymentAction::BeginProvisioning,
         });
     }
+    if let Err(error) = crate::integration::record_provisioning_event(
+        pool,
+        deployment,
+        crate::integration::CommercialEventKind::ProvisioningStarted,
+        deployment.id,
+    ) {
+        tracing::warn!("Commercial provisioning event skipped: {error}");
+    }
     let existing_resource = deployment
         .external_resource_id
         .as_deref()
@@ -224,6 +232,14 @@ fn mark_provisioning_failed(
     message: &str,
 ) -> Result<(), DeploymentError> {
     let now = Utc::now();
+    let attempt = deployment
+        .support_trail
+        .as_array()
+        .map_or(0, |items| items.len()) as u32;
+    let source_id = Uuid::new_v5(
+        &deployment.id,
+        format!("provisioning_failed:{attempt}").as_bytes(),
+    );
     let from = deployment.status.clone();
     deployment.status = DeploymentState::NeedsAttention.as_str().to_string();
     deployment.updated_at = now;
@@ -238,7 +254,16 @@ fn mark_provisioning_failed(
             "note": message,
         }),
     );
-    update_deployment(pool, deployment)
+    update_deployment(pool, deployment)?;
+    if let Err(error) = crate::integration::record_provisioning_event(
+        pool,
+        deployment,
+        crate::integration::CommercialEventKind::ProvisioningFailed,
+        source_id,
+    ) {
+        tracing::warn!("Commercial provisioning failure event skipped: {error}");
+    }
+    Ok(())
 }
 
 fn append_trail(deployment: &mut PrivateCloudDeployment, entry: serde_json::Value) {
