@@ -307,11 +307,19 @@
     };
   }
 
+  // Provider limits count Unicode code points, matching Rust's chars().count().
+  // String.length counts UTF-16 code units and treats many emoji as two.
+  function characterCount(value) {
+    var text = String(value == null ? "" : value);
+    return typeof Array.from === "function" ? Array.from(text).length : text.length;
+  }
+
   window.GBPublishingRender = {
     escapeHtml: escapeHtml, isUuid: isUuid, randomUuid: randomUuid,
     makeTranslator: makeTranslator, resolveBotIdFromPage: resolveBotIdFromPage,
     capabilityFor: capabilityFor, connectionFor: connectionFor, supportsKind: supportsKind,
     renderDestinations: renderDestinations, renderReceipts: renderReceipts,
-    authHeaders: authHeaders, makeRequester: makeRequester, normalizeContent: normalizeContent
+    authHeaders: authHeaders, makeRequester: makeRequester, normalizeContent: normalizeContent,
+    characterCount: characterCount
   };
 })(window);
