@@ -105,22 +105,29 @@ fn scope(branch_id: Uuid) -> PackScope {
         branch_id,
         org_id: Uuid::from_u128(2),
         bot_id: Uuid::from_u128(3),
-        user_id: Uuid::from_u128(4),
+        user_id: crate::sample::SAMPLE_USER_ID,
         org_str: "test-org".into(),
         bot_str: "test-bot".into(),
         user_str: "test-user".into(),
     }
 }
 
+fn bucket(scope: &PackScope) -> String {
+    crate::photos::user_bucket(scope.user_id)
+}
+
+fn key(scope: &PackScope, path: &str) -> String {
+    crate::photos::object_key(scope.user_id, path)
+}
+
 #[tokio::test]
 async fn partial_object_failure_is_completed_by_retry() {
     let scope = scope(crate::sample::SAMPLE_BRANCH_ID);
     let drive = FixtureDrive::default();
-    let suffix = branch_suffix(scope.branch_id);
-    *drive.fail_once.lock().expect("lock failure") = Some((
-        format!("sample-{suffix}.gborg"),
-        format!("/{suffix}/sheets/Sample Tracker.xlsx"),
-    ));
+    let target_bucket = bucket(&scope);
+    let target_key = key(&scope, "/sheets/Sample Tracker.xlsx");
+    *drive.fail_once.lock().expect("lock failure") =
+        Some((target_bucket.clone(), target_key.clone()));
 
     assert!(seed_objects(&scope, &drive).await.is_err());
     seed_objects(&scope, &drive)
@@ -128,28 +135,26 @@ async fn partial_object_failure_is_completed_by_retry() {
         .expect("retry fills missing objects");
     let objects = drive.objects.lock().expect("lock objects");
     assert_eq!(objects.len(), 9);
-    assert!(objects.contains_key(&(
-        format!("sample-{suffix}.gborg"),
-        format!("/{suffix}/sheets/Sample Tracker.xlsx"),
-    )));
+    assert!(objects.contains_key(&(target_bucket, target_key)));
 }
 
 #[tokio::test]
 async fn existing_objects_are_not_overwritten() {
     let scope = scope(crate::sample::SAMPLE_BRANCH_ID);
     let drive = FixtureDrive::default();
-    let suffix = branch_suffix(scope.branch_id);
-    let key = format!("/{suffix}/docs/Sample Project Brief.md");
-    drive.objects.lock().expect("lock objects").insert(
-        (format!("sample-{suffix}.gborg"), key.clone()),
-        b"edited by a user".to_vec(),
-    );
+    let target_bucket = bucket(&scope);
+    let target_key = key(&scope, "/docs/Sample Project Brief.md");
+    drive
+        .objects
+        .lock()
+        .expect("lock objects")
+        .insert((target_bucket.clone(), target_key.clone()), b"edited by a user".to_vec());
 
     seed_objects(&scope, &drive)
         .await
         .expect("seed Office objects");
     assert_eq!(
-        drive.objects.lock().expect("lock objects")[&(format!("sample-{suffix}.gborg"), key,)],
+        drive.objects.lock().expect("lock objects")[&(target_bucket, target_key)],
         b"edited by a user",
     );
 }
@@ -164,13 +169,23 @@ async fn only_the_dedicated_sample_branch_can_receive_office_objects() {
     seed_objects(&sample, &drive)
         .await
         .expect("seed sample branch");
-    let sample_suffix = branch_suffix(sample.branch_id);
     let objects = drive.objects.lock().expect("lock objects");
     assert_eq!(objects.len(), 9);
+    let user_id = sample.user_id;
     assert!(objects.keys().any(|(bucket, key)| {
-        bucket == &format!("sample-{sample_suffix}.gborg")
-            && key.starts_with(&format!("/{sample_suffix}/"))
+        bucket == &format!("user-{user_id}")
+            && key.starts_with(&format!("users/{user_id}/"))
     }));
+}
+
+#[tokio::test]
+async fn only_the_dedicated_sample_user_can_receive_office_objects() {
+    let mut wrong_owner = scope(crate::sample::SAMPLE_BRANCH_ID);
+    wrong_owner.user_id = Uuid::from_u128(4);
+    wrong_owner.user_str = wrong_owner.user_id.to_string();
+    let drive = FixtureDrive::default();
+    assert!(seed_objects(&wrong_owner, &drive).await.is_err());
+    assert!(drive.objects.lock().expect("lock objects").is_empty());
 }
 
 #[tokio::test]
@@ -180,7 +195,6 @@ async fn office_manifest_covers_every_file_row_with_real_office_bytes() {
     seed_objects(&sample, &drive)
         .await
         .expect("seed sample branch");
-    let suffix = branch_suffix(sample.branch_id);
     let objects = drive.objects.lock().expect("lock objects");
     for path in [
         "docs/GB-COLLAB-DOCS-001.md",
@@ -193,11 +207,8 @@ async fn office_manifest_covers_every_file_row_with_real_office_bytes() {
         "slides/Sample Recap.pptx",
         "papers/Sample Meeting Note.md",
     ] {
-        let key = (
-            format!("sample-{suffix}.gborg"),
-            format!("/{suffix}/{path}"),
-        );
-        let bytes = objects.get(&key).expect("missing sample file");
+        let object_key = (bucket(&sample), key(&sample, &format!("/{path}")));
+        let bytes = objects.get(&object_key).expect("missing sample file");
         if path.ends_with(".xlsx") || path.ends_with(".pptx") {
             assert!(bytes.starts_with(b"PK"), "{path}");
         } else {

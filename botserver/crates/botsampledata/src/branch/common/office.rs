@@ -1,5 +1,7 @@
 use super::*;
 use botlib::traits::DriveRepository;
+use crate::photos::{object_key, user_bucket};
+use crate::sample::SAMPLE_USER_ID;
 
 pub(super) struct DriveFileSpec<'a> {
     pub(super) module: &'a str,
@@ -103,17 +105,16 @@ pub(super) fn seed(conn: &mut PgConnection, scope: &PackScope, run: Uuid) -> Res
     Ok(rows)
 }
 
-/// Seed the object-store side of the Office branch fixtures. Database rows
-/// are created by `seed`; these objects use their exact `file_path` keys.
+/// Seed the object-store side of the Office branch fixtures into the dedicated
+/// sample user's personal Drive. Database rows are created by `seed`.
 pub(in crate::branch) async fn seed_objects(
     scope: &PackScope,
     drive: &dyn DriveRepository,
 ) -> Result<(), String> {
-    if scope.branch_id != super::super::SAMPLE_BRANCH_ID {
-        return Err("Office fixture bytes require the dedicated sample branch".to_string());
+    if scope.branch_id != super::super::SAMPLE_BRANCH_ID || scope.user_id != SAMPLE_USER_ID {
+        return Err("Office fixture bytes require the dedicated sample branch user".to_string());
     }
-    let suffix = branch_suffix(scope.branch_id);
-    let bucket = format!("sample-{suffix}.gborg");
+    let bucket = user_bucket(scope.user_id);
     let objects: [(&str, &[u8], &str); 9] = [
         (
             "/docs/Sample Project Brief.md",
@@ -178,7 +179,7 @@ pub(in crate::branch) async fn seed_objects(
         .await
         .map_err(|error| format!("create Office fixture bucket {bucket}: {error}"))?;
     for (path, bytes, mime) in objects {
-        let key = format!("/{suffix}{path}");
+        let key = object_key(scope.user_id, path);
         match drive.object_exists(&bucket, &key).await {
             Ok(true) => continue,
             Ok(false) => {}
@@ -203,7 +204,7 @@ pub(super) fn insert_drive_file(
     spec: &DriveFileSpec<'_>,
 ) -> Result<usize, String> {
     let id = row_id(scope.branch_id, spec.module, spec.key);
-    let file_path = format!("/{}{}", spec.suffix, spec.path);
+    let file_path = object_key(scope.user_id, spec.path);
     sql_query(
         "INSERT INTO drive_files \
          (id, file_path, file_type, etag, last_modified, file_size, indexed, fail_count, \
@@ -233,7 +234,8 @@ pub(super) fn insert_drive_share(
     spec: &DriveShareSpec<'_>,
 ) -> Result<usize, String> {
     let id = row_id(scope.branch_id, spec.module, spec.key);
-    let bucket = format!("sample-{}.gborg", branch_suffix(scope.branch_id));
+    let bucket = user_bucket(scope.user_id);
+    let path = object_key(scope.user_id, spec.path);
     sql_query(
         "INSERT INTO drive_shares \
          (id, owner_id, recipient_id, bucket, path, permissions, created_at) \
@@ -244,7 +246,7 @@ pub(super) fn insert_drive_share(
     .bind::<Text, _>(&scope.user_str)
     .bind::<Text, _>(spec.recipient)
     .bind::<Text, _>(&bucket)
-    .bind::<Text, _>(spec.path)
+    .bind::<Text, _>(&path)
     .bind::<Text, _>(spec.permissions)
     .execute(conn)
     .map_err(|error| format!("drive share {}: {error}", spec.key))?;
@@ -259,7 +261,8 @@ fn insert_drive_star(
     spec: &DriveStarSpec<'_>,
 ) -> Result<usize, String> {
     let id = row_id(scope.branch_id, spec.module, spec.key);
-    let bucket = format!("sample-{}.gborg", branch_suffix(scope.branch_id));
+    let bucket = user_bucket(scope.user_id);
+    let path = object_key(scope.user_id, spec.path);
     sql_query(
         "INSERT INTO drive_starred (id, user_id, bucket, path, created_at) \
          VALUES ($1, $2, $3, $4, NOW()) \
@@ -268,7 +271,7 @@ fn insert_drive_star(
     .bind::<SqlUuid, _>(id)
     .bind::<SqlUuid, _>(scope.user_id)
     .bind::<Text, _>(&bucket)
-    .bind::<Text, _>(spec.path)
+    .bind::<Text, _>(&path)
     .execute(conn)
     .map_err(|error| format!("drive star {}: {error}", spec.key))?;
     record(conn, run, scope.branch_id, spec.module, "drive_starred", id)?;

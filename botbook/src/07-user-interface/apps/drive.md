@@ -59,3 +59,17 @@ See the [format support matrix](drive-formats.md) for preview options and metada
 In **Shared**, choose **Open** to preview a file shared with **Can view**.
 Drive uses the shared file's bucket and offers a download from the preview.
 The editor action is hidden for read-only grants.
+
+## Sample Office fixtures
+
+The branch `office` sample pack writes nine fixture files into the dedicated
+sample user's personal Drive (`user-<user id>` bucket, keys under
+`users/<user id>/`): the sample brief, tracker, recap and meeting note plus the
+five `GB-COLLAB-*` collaboration documents. The matching `drive_files` rows,
+`drive_shares` grants and `drive_starred` row use the same personal bucket and
+object keys so the sample user and its synthetic collaborator can list and open
+them from My files and Shared. `sampledata enable` skips objects that already
+exist, so repeating enable preserves edits, and a failed upload is repaired by
+the next enable. `sampledata disable` removes the registered metadata and
+ledger rows but retains the uploaded bytes. Fixture bytes are written only for
+the dedicated sample branch and sample user.
