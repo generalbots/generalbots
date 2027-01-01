@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Could not retry this receipt.
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Process queued receipts
 campaigns-publishing-unsupported-media = Unsupported media
+campaigns-publishing-unsupported-destination = Unsupported destination
 campaigns-publishing-status-sent = Sent
 campaigns-publishing-col-idempotency = Idempotency key
 campaigns-publishing-content-required = Write content before publishing.

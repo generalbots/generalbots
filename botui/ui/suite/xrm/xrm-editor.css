@@ -149,3 +149,11 @@
     #xp-editor header p { display: none; }
     #xp-editor header, #xp-editor footer { padding-block: 8px; }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    #xp-editor :is(input, select, button) { min-height: 44px; }
+    #xp-editor :is(input, select) { height: 44px; }
+    #xp-editor :is(button, .xp-controls button) { min-width: 44px; }
+    #xp-editor .xp-controls button { width: 44px; }
+    #xp-editor .xrm-form-btn { min-height: 44px; min-width: 44px; }
+}

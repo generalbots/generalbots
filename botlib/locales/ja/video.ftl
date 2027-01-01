@@ -76,6 +76,7 @@ video-publishing-connected = 接続済み
 video-publishing-reconnect-needed = 再接続が必要
 video-publishing-not-connected = 未接続
 video-publishing-unsupported-media = 未対応のメディア
+video-publishing-unsupported-destination = 未対応の配信先
 video-publishing-status-sent = 送信済み
 video-publishing-status-failed = 失敗
 video-publishing-status-queued = 待機中

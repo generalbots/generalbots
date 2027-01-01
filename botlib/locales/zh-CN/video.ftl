@@ -76,6 +76,7 @@ video-publishing-connected = 已连接
 video-publishing-reconnect-needed = 需要重新连接
 video-publishing-not-connected = 未连接
 video-publishing-unsupported-media = 不支持的媒体
+video-publishing-unsupported-destination = 不支持的发布目标
 video-publishing-status-sent = 已发送
 video-publishing-status-failed = 失败
 video-publishing-status-queued = 排队中

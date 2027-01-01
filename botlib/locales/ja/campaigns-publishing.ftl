@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = この受領書を再試行できませんで
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = 待機中の受領書を処理
 campaigns-publishing-unsupported-media = 未対応のメディア
+campaigns-publishing-unsupported-destination = 未対応の配信先
 campaigns-publishing-status-sent = 送信済み
 campaigns-publishing-col-idempotency = 冪等キー
 campaigns-publishing-content-required = 公開する内容を入力してください。

@@ -188,3 +188,20 @@
     flex-wrap: wrap;
     gap: var(--id-space-2);
 }
+
+/* #4438 — phone/coarse controls in HR keep a 44px touch target. */
+@media (max-width: 768px), (pointer: coarse) {
+  :where(.hr-app, [data-hr-dialog]) :is(button, .btn, .btn-primary, .btn-secondary,
+    .btn-outline, .btn-sm, .btn-edit, .btn-terminate, .btn-refresh, .btn-view,
+    .tab, .filter-select, .search-input, input, select, textarea, summary, .modal-close) {
+    min-height: 44px;
+  }
+  :where(.hr-app, [data-hr-dialog]) :is(button, .btn, .btn-primary, .btn-secondary,
+    .btn-outline, .btn-sm, .btn-edit, .btn-terminate, .btn-refresh, .btn-view,
+    .tab, .modal-close, input[type="checkbox"], input[type="radio"]) {
+    min-width: 44px;
+  }
+  :where(.hr-app, [data-hr-dialog]) :is(input, select, textarea, .search-input, .filter-select) {
+    font-size: var(--id-text-base);
+  }
+}

@@ -76,6 +76,7 @@ video-publishing-connected = Connecté
 video-publishing-reconnect-needed = Reconnexion requise
 video-publishing-not-connected = Non connecté
 video-publishing-unsupported-media = Média non pris en charge
+video-publishing-unsupported-destination = Destination non prise en charge
 video-publishing-status-sent = Envoyé
 video-publishing-status-failed = Échec
 video-publishing-status-queued = En file

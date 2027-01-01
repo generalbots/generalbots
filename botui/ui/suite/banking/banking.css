@@ -318,3 +318,30 @@
 .banking-cashflow-panel .banking-table-scroll{padding:0}
 .report-card-actions{display:flex;justify-content:flex-end;margin-top:12px}
 .report-card-actions a{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:36px}
+
+/* #4438 — phone/coarse banking controls keep a 44px touch target. */
+@media (max-width: 768px), (pointer: coarse) {
+  .banking-container :is(button, .btn, .btn-primary, .btn-secondary, .btn-accent,
+    .btn-danger, .banking-tab, .banking-filter-select, .banking-search input,
+    .banking-file-input, .banking-import-label, .banking-statement-download,
+    .banking-orders-close, .report-card-actions a, input:not([type="checkbox"]):not([type="radio"]),
+    select, textarea, a.btn) {
+    min-height: 44px;
+  }
+  .banking-container :is(button, .btn, .btn-primary, .btn-secondary, .btn-accent,
+    .btn-danger, .banking-tab, .banking-statement-download, .banking-orders-close,
+    .banking-import-label, input[type="checkbox"], input[type="radio"]) {
+    min-width: 44px;
+  }
+  .banking-container :is(input, select, textarea),
+  .banking-modal :is(input, select, textarea, button) {
+    min-height: 44px;
+  }
+  .banking-modal :is(button, input[type="checkbox"], input[type="radio"]) {
+    min-width: 44px;
+  }
+  .banking-container :is(input, select, textarea),
+  .banking-modal :is(input, select, textarea) {
+    font-size: var(--id-text-base);
+  }
+}

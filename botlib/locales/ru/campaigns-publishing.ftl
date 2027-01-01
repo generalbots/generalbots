@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Не удалось повторить эту
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Обработать очередь квитанций
 campaigns-publishing-unsupported-media = Неподдерживаемый тип медиа
+campaigns-publishing-unsupported-destination = Неподдерживаемый пункт назначения
 campaigns-publishing-status-sent = Отправлено
 campaigns-publishing-col-idempotency = Ключ идемпотентности
 campaigns-publishing-content-required = Напишите содержимое перед публикацией.

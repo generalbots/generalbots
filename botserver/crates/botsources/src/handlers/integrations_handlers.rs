@@ -38,7 +38,7 @@ pub async fn handle_list_connectors(
         diesel::sql_query(
             "SELECT id, name, connector_type, COALESCE(description,'') as description, \
              is_active, last_sync_at, last_test_at, COALESCE(last_test_status,'') as last_test_status, \
-             0 as records_synced \
+             CAST(0 AS BIGINT) as records_synced \
              FROM connectors WHERE is_active = true ORDER BY name",
         )
         .load::<ConnectorDbRow>(&mut conn)
@@ -47,7 +47,7 @@ pub async fn handle_list_connectors(
         diesel::sql_query(
             "SELECT id, name, connector_type, COALESCE(description,'') as description, \
              is_active, last_sync_at, last_test_at, COALESCE(last_test_status,'') as last_test_status, \
-             0 as records_synced \
+             CAST(0 AS BIGINT) as records_synced \
              FROM connectors ORDER BY name",
         )
         .load::<ConnectorDbRow>(&mut conn)

@@ -56,3 +56,14 @@ fn the_create_id_is_the_callers_otherwise_fresh() {
     assert!(!first.is_nil());
     assert_ne!(first, second);
 }
+
+
+#[test]
+fn connector_list_projects_records_synced_as_bigint() {
+    // PostgreSQL types the bare literal `0` as INT4, while ConnectorDbRow
+    // reads `records_synced` as BIGINT. Without the cast Diesel failed to
+    // decode every row, turning GET /api/integrations/connectors into a 500.
+    let source = include_str!("integrations_handlers.rs");
+    assert_eq!(source.matches("CAST(0 AS BIGINT) as records_synced").count(), 2);
+    assert!(!source.contains("0 as records_synced"));
+}

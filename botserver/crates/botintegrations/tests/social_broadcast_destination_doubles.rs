@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 use botintegrations::models::ConnectionRecord;
 use botintegrations::publishing::{
     built_in_publishing_matrix, from_connection_record, publishing_connections, validate_request,
-    DeterministicPublishDouble, MediaKind, ProviderId, PublishError, PublishRequest,
-    PublishStatus,
+    DeterministicPublishAdapter, DeterministicPublishDouble, MediaKind, ProviderId,
+    PublishAdapter, PublishError, PublishRequest, PublishStatus,
 };
 use botintegrations::providers;
 use serde_json::{json, Map, Value};
@@ -210,6 +210,66 @@ fn normalize_provider(
         ))),
     };
     result.map_err(|error| error.to_string())
+}
+
+#[test]
+fn deterministic_provider_adapters_route_only_their_own_destination() {
+    let matrix = built_in_publishing_matrix();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .expect("runtime");
+    for provider in IMPLEMENTED {
+        let adapter: std::sync::Arc<dyn PublishAdapter> =
+            std::sync::Arc::new(DeterministicPublishAdapter::new(matrix.clone(), provider));
+        assert_eq!(adapter.provider(), *provider);
+        let own = runtime
+            .block_on(adapter.publish(&request(provider, MediaKind::Text, &format!("adapter-{provider}"))))
+            .unwrap_or_else(|error| panic!("{provider} adapter failed: {error}"));
+        assert_eq!(own.remote_id, format!("double:adapter-{provider}"));
+        let other = if *provider == "discord" {
+            "telegram"
+        } else {
+            "discord"
+        };
+        let error = runtime
+            .block_on(adapter.publish(&request(other, MediaKind::Text, &format!("misrouted-{provider}"))))
+            .expect_err("adapter rejects a misrouted destination");
+        assert!(matches!(error, PublishError::InvalidRequest(_)), "{provider}: {error:?}");
+    }
+}
+
+#[test]
+fn declared_capabilities_without_an_adapter_are_explicitly_not_dispatched() {
+    let matrix = built_in_publishing_matrix();
+    let worker = include_str!("../src/publishing_worker.rs");
+    for provider in ["instagram", "facebook_pages", "tiktok", "youtube", "pinterest"] {
+        let capability = matrix
+            .capability(provider)
+            .unwrap_or_else(|| panic!("declared capability missing for {provider}"));
+        assert!(capability.requires_connection, "{provider} remains connection-gated");
+        assert!(
+            !worker.contains(&format!("\"{provider}\" =>")),
+            "{provider} has no shared worker adapter yet"
+        );
+    }
+    assert_eq!(
+        validate_request(
+            &matrix,
+            &request("pinterest", MediaKind::Text, "pinterest-not-wired")
+        )
+        .map(|capability| capability.provider_id.to_string()),
+        Ok("pinterest".to_string()),
+        "capability metadata remains visible while the worker adapter is absent"
+    );
+    let unknown = validate_request(
+        &matrix,
+        &request("snapchat", MediaKind::Text, "snapchat-unsupported")
+    )
+    .expect_err("providers without a capability are rejected explicitly");
+    assert_eq!(
+        unknown,
+        PublishError::UnknownProvider("snapchat".to_string())
+    );
 }
 
 #[test]

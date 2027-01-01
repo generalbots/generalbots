@@ -488,3 +488,27 @@
     }
 }
 
+
+/* #4438 — phone/coarse controls across project views, dialogs and toolbars. */
+@media (max-width: 768px), (pointer: coarse) {
+    .project-app :is(button, .btn, .btn-primary, .btn-secondary, .btn-icon,
+        .form-input, .form-select, input, select, textarea, summary) {
+        min-height: 44px;
+    }
+    .project-app :is(button, .btn, .btn-primary, .btn-secondary, .btn-icon,
+        .zoom-btn, .row-comment-btn, .panel-toggle, input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+    .project-app .project-tracking-toolbar .btn-secondary {
+        height: 44px;
+        min-height: 44px;
+    }
+    .project-app .gantt-table-header,
+    .project-app .gantt-table-row {
+        min-height: 44px;
+        height: 44px;
+    }
+    .project-app :is(input, select, textarea, .form-input, .form-select) {
+        font-size: var(--id-text-base);
+    }
+}

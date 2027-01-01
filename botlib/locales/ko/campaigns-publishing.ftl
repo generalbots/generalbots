@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = 이 영수증을 재시도하지 못했습니
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = 대기 영수증 처리
 campaigns-publishing-unsupported-media = 지원되지 않는 미디어
+campaigns-publishing-unsupported-destination = 지원되지 않는 대상
 campaigns-publishing-status-sent = 전송됨
 campaigns-publishing-col-idempotency = 멱등 키
 campaigns-publishing-content-required = 게시하기 전에 내용을 입력하세요.

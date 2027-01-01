@@ -409,6 +409,14 @@ function createMockWorld(options) {
   assert.strictEqual(unsupported.localErrors.length, 2, "one local error per unsupported destination");
   assert(unsupported.localErrors.every(function (row) { return row.error === "Unsupported media"; }), "explicit unsupported media error");
 
+  // Unsupported/unregistered destinations fail locally without any outbox write.
+  var postsBeforeUnknown = world.calls.outboxPost;
+  var unknownDestination = await controller.publishTo(["pinterest"], { media_kind: "text", caption: "Fixture unsupported destination" });
+  assert.strictEqual(world.calls.outboxPost, postsBeforeUnknown, "unsupported destination makes no outbox request");
+  assert.strictEqual(unknownDestination.localErrors.length, 1, "one local error for the unsupported destination");
+  assert.strictEqual(unknownDestination.localErrors[0].destination, "pinterest");
+  assert.strictEqual(unknownDestination.localErrors[0].error, "Unsupported destination", "unsupported destination error is explicit");
+
   // RBAC/workspace isolation: a denied workspace fails closed, clears prior
   // state and never reuses another workspace's connections or receipts.
   var deniedWorld = createMockWorld({ botId: BOT_B, denyConnections: true });

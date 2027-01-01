@@ -102,6 +102,7 @@ social-publishing-connected = 已连接
 social-publishing-reconnect-needed = 需要重新连接
 social-publishing-not-connected = 未连接
 social-publishing-unsupported-media = 不支持的媒体
+social-publishing-unsupported-destination = 不支持的发布目标
 social-publishing-status-sent = 已发送
 social-publishing-status-failed = 失败
 social-publishing-status-queued = 排队中

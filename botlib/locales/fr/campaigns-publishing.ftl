@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Impossible de réessayer ce reçu.
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Traiter les reçus en file
 campaigns-publishing-unsupported-media = Média non pris en charge
+campaigns-publishing-unsupported-destination = Destination non prise en charge
 campaigns-publishing-status-sent = Envoyé
 campaigns-publishing-col-idempotency = Clé d'idempotence
 campaigns-publishing-content-required = Rédigez le contenu avant de publier.

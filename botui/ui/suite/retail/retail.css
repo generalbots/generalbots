@@ -190,3 +190,31 @@
     min-block-size: 50px;
     min-inline-size: 50px;
 }
+
+/* #4438 — phone and coarse-pointer controls keep a 44px touch target; the
+   primary Retail controls retain their existing 50px floor. */
+@media (max-width: 768px), (pointer: coarse) {
+  .retail-container :is(.retail-btn, .retail-btn-primary, .retail-tab,
+    .retail-scope-field select, .retail-search input,
+    .retail-replenish-controls input, .retail-replenish-controls button,
+    .retail-modal-body input, .retail-modal-body select, .retail-modal-actions .retail-btn,
+    .retail-modal-header button, .retail-alert-link) {
+    min-height: 50px;
+    min-block-size: 50px;
+  }
+  .retail-container :is(.retail-branch-select, .retail-table select, .retail-table button) {
+    min-height: 44px;
+    min-block-size: 44px;
+    min-width: 44px;
+    min-inline-size: 44px;
+  }
+  .retail-container :is(button, .retail-tab, .retail-branch-select,
+    .retail-scope-field select, .retail-table select, .retail-modal-header button) {
+    min-width: 44px;
+    min-inline-size: 44px;
+  }
+  .retail-container :is(.retail-table select, .retail-search input,
+    .retail-replenish-controls input, .retail-modal-body input, .retail-modal-body select) {
+    font-size: var(--id-text-base);
+  }
+}

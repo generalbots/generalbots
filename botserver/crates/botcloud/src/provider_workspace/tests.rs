@@ -348,3 +348,42 @@ fn handoff_urls_carry_each_target_apps_canonical_deep_link_parameter() {
     assert!(product_url.contains(&format!("product={object}")));
     assert!(product_url.contains("view=catalog"));
 }
+
+
+#[test]
+fn provider_ai_offer_pack_and_usage_endpoints_are_scoped_and_registered() {
+    let routes = include_str!("routes.rs");
+    for route in [
+        "/api/cloud/provider/workspaces/:provider_org_id/ai/offers",
+        "/api/cloud/provider/workspaces/:provider_org_id/ai/packs",
+        "/api/cloud/provider/workspaces/:provider_org_id/ai/usage",
+    ] {
+        assert!(routes.contains(route), "provider AI route missing: {route}");
+    }
+    assert!(
+        routes.contains("get(list_provider_ai_offers).post(publish_provider_ai_offer)"),
+        "AI offers are readable and publishable through the provider workspace"
+    );
+    assert!(
+        routes.contains("post(publish_provider_ai_pack)"),
+        "AI credit packs publish through the provider workspace"
+    );
+    assert!(
+        routes.contains("get(get_provider_ai_usage)"),
+        "provider AI usage summary is read-only"
+    );
+
+    let handlers = include_str!("ai.rs");
+    assert_eq!(handlers.matches("ProviderScope::ProductsRead").count(), 1);
+    assert_eq!(handlers.matches("ProviderScope::ProductsWrite").count(), 2);
+    assert_eq!(handlers.matches("ProviderScope::BillingRead").count(), 1);
+    assert!(handlers.contains("require_provider("), "provider grant authorization precedes every operation");
+    assert!(handlers.contains("operating_branch(&mut conn, provider_org_id)"), "offer branch comes from provider settings");
+    assert!(handlers.contains("\"ai_offer_revision_publish\""), "offer publish is audited");
+    assert!(handlers.contains("\"ai_credit_pack_publish\""), "pack publish is audited");
+    assert!(handlers.contains("provider_usage_summary(service.pool(), provider_org_id, period_start, period_end)"),
+        "provider usage uses the seller-scoped currency summary");
+    assert!(!handlers.contains("handle_list_public_offers"),
+        "provider handlers never reuse the anonymous public offer list");
+    assert!(!handlers.contains("prompt"), "provider AI summary never references prompt content");
+}

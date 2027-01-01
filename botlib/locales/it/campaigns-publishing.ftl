@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Impossibile riprovare questa ricevuta.
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Elabora ricevute in coda
 campaigns-publishing-unsupported-media = Media non supportato
+campaigns-publishing-unsupported-destination = Destinazione non supportata
 campaigns-publishing-status-sent = Inviato
 campaigns-publishing-col-idempotency = Chiave di idempotenza
 campaigns-publishing-content-required = Scrivi il contenuto prima di pubblicare.

@@ -264,3 +264,37 @@
     min-block-size: 44px;
     min-inline-size: 44px;
 }
+
+/* #4438 — phone/coarse storefront-product controls keep a 44px touch target. */
+@media (max-width: 768px), (pointer: coarse) {
+    .products-container :is(.products-tab, button, .btn, .btn-primary, .btn-secondary,
+        .btn-sm, .view-btn, .list-filters select, .products-search input,
+        .products-modal .form-input, .products-modal .form-select, .products-modal .form-btn) {
+        min-height: 44px;
+        min-block-size: 44px;
+    }
+    .products-container :is(button, .products-tab, .view-btn),
+    .products-modal :is(button, .form-btn) {
+        min-width: 44px;
+        min-inline-size: 44px;
+    }
+    .products-container :is(.products-search input, .list-filters select) {
+        font-size: var(--id-text-base);
+    }
+    .products-modal :is(button, .btn, .btn-primary, .btn-secondary, .form-btn,
+        .form-input, .form-select, input:not([type="checkbox"]):not([type="radio"]),
+        select, textarea) {
+        min-height: 44px;
+    }
+    .products-modal :is(button, .btn, .btn-primary, .btn-secondary, .form-btn,
+        input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+}
+@container catalog (max-width: 860px) {
+    .products-container :is(.products-tab, button, .btn, .btn-primary, .btn-secondary,
+        .btn-sm, .view-btn, .list-filters select, .products-search input) {
+        min-height: 44px;
+        min-block-size: 44px;
+    }
+}

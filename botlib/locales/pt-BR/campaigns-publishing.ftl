@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Não foi possível repetir este recibo.
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Processar recibos na fila
 campaigns-publishing-unsupported-media = Mídia não suportada
+campaigns-publishing-unsupported-destination = Destino não suportado
 campaigns-publishing-status-sent = Enviado
 campaigns-publishing-col-idempotency = Chave de idempotência
 campaigns-publishing-content-required = Escreva o conteúdo antes de publicar.

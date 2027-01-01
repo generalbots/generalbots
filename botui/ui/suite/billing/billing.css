@@ -49,3 +49,30 @@
     }
     .billing-container .billing-table-scroll button { min-height: 44px; min-width: 44px; }
 }
+
+/* #4438 — phone/coarse billing and invoice controls keep a 44px touch target. */
+@media (max-width: 768px), (pointer: coarse) {
+    .billing-container :is(button, .btn, .btn-primary, .btn-secondary, .action-btn,
+        .billing-tab, .form-btn, .line-item-remove, .add-line-item,
+        input:not([type="checkbox"]):not([type="radio"]), select, textarea,
+        .form-input, .form-select, .form-textarea, .billing-search input,
+        .list-filters select, .billing-table-scroll button) {
+        min-height: 44px;
+    }
+    .billing-container :is(button, .action-btn, .billing-tab, .form-btn, .line-item-remove,
+        input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+    .billing-modal :is(button, .btn, .btn-primary, .btn-secondary, .form-btn,
+        input:not([type="checkbox"]):not([type="radio"]), select, textarea,
+        .form-input, .form-select, .form-textarea) {
+        min-height: 44px;
+    }
+    .billing-modal :is(button, .btn, .btn-primary, .btn-secondary, .form-btn,
+        input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+    .billing-container :is(input, select, textarea, .form-input, .form-select) {
+        font-size: var(--id-text-base);
+    }
+}

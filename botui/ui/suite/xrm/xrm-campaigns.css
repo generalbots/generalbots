@@ -117,3 +117,21 @@
     margin-top: var(--id-space-1);
 }
 :is(.cp-actions, #campaignForm .xrm-form-actions) .xrm-form-btn.primary { color: var(--id-on-accent); }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .cp-toolbar :is(select, input, button),
+    #xrm-campaigns-view :is(button, .btn, .xrm-form-btn),
+    #campaignForm :is(input, select, textarea, button),
+    .cp-review :is(button, summary) {
+        min-height: 44px;
+    }
+    .cp-toolbar button,
+    #xrm-campaigns-view :is(button, .btn, .xrm-form-btn),
+    #campaignForm button {
+        min-width: 44px;
+    }
+    .cp-toolbar :is(select, input),
+    #campaignForm :is(input, select, textarea) {
+        font-size: var(--id-text-base);
+    }
+}

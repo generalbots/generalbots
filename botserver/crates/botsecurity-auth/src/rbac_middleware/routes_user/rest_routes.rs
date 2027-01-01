@@ -172,8 +172,12 @@ pub(super) fn routes() -> Vec<RoutePermission> {
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
         RoutePermission::new("/api/products/**", "DELETE", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),
-        // #4240 — authenticated customers may discover only their own AI subscription IDs.
+        // #4240 — authenticated customers may discover only their own AI
+        // subscription IDs and read usage for an exact customer org/branch.
+        RoutePermission::new("/api/cloud/ai/offers", "GET", ""),
         RoutePermission::new("/api/cloud/ai/subscriptions/mine", "GET", ""),
+        RoutePermission::new("/api/cloud/ai/subscriptions/:id/usage", "GET", ""),
+        RoutePermission::new("/api/cloud/ai/provider/usage", "GET", ""),
         // #2671 — cloud store checkout, vouchers and organization writes.
         RoutePermission::new("/api/cloud/store/**", "POST", "")
             .with_roles(vec!["Admin".into(), "SuperAdmin".into()]),

@@ -205,3 +205,23 @@
 .xr-meta .xr-jump { margin: 0; }
 .xr-dialog footer { flex-wrap: wrap; gap: 8px; display: flex; }
 .xr-lane h3 span { white-space: nowrap; }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .xr-wrap :is(input, select, textarea, button),
+    .xr-dialog :is(input, select, textarea, button) {
+        min-height: 44px;
+    }
+    .xr-wrap :is(button, .xr-switch button, .xr-meta button),
+    .xr-dialog :is(button, input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+    .xr-wrap .xr-switch button,
+    .xr-wrap .xr-meta button,
+    .xr-wrap .xr-meta .xr-jump input[type=number] {
+        min-height: 44px;
+    }
+    .xr-wrap :is(input, select, textarea),
+    .xr-dialog :is(input, select, textarea) {
+        font-size: var(--id-text-base);
+    }
+}

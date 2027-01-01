@@ -102,6 +102,7 @@ social-publishing-connected = 接続済み
 social-publishing-reconnect-needed = 再接続が必要
 social-publishing-not-connected = 未接続
 social-publishing-unsupported-media = 未対応のメディア
+social-publishing-unsupported-destination = 未対応の配信先
 social-publishing-status-sent = 送信済み
 social-publishing-status-failed = 失敗
 social-publishing-status-queued = 待機中

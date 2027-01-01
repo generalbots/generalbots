@@ -487,3 +487,20 @@
     .billing-balance-form { grid-template-columns: 1fr; }
     .billing-credit-compare { grid-template-columns: 1fr; }
 }
+
+/* #4438 — phone/coarse detail panes and balance review controls. */
+@media (max-width: 767px), (pointer: coarse) {
+    .billing-balance-panel :is(button, input, select, textarea),
+    .billing-modal :is(button, input, select, textarea) {
+        min-height: 44px;
+    }
+    .billing-balance-close {
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .billing-balance-panel :is(button, input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+}

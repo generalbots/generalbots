@@ -441,3 +441,16 @@
         transition: none;
     }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .xrm-stage-panel :is(button, select, input) {
+        min-height: 44px;
+    }
+    .xrm-stage-panel-close,
+    .xrm-stage-panel-actions button,
+    .xrm-move-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .xrm-stage-select { min-height: 44px; }
+}

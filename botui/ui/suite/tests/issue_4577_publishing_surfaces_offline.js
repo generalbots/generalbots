@@ -314,7 +314,7 @@ function element() {
   var sharedKeys = [
     "destinations-title", "destinations-hint", "submit", "refresh", "process", "loading",
     "media-text", "media-image", "media-video", "media-link", "double", "connected",
-    "reconnect-needed", "not-connected", "unsupported-media", "status-sent", "status-failed",
+    "reconnect-needed", "not-connected", "unsupported-media", "unsupported-destination", "status-sent", "status-failed",
     "status-queued", "status-in-progress", "status-skipped", "retry", "no-receipts",
     "receipts-caption", "col-destination", "col-status", "col-attempts", "col-reference",
     "col-error", "col-idempotency", "col-action", "no-workspace", "load-error",

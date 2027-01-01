@@ -177,8 +177,13 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/cloud/provider/workspaces", "GET", ""),
         RoutePermission::new("/api/cloud/provider/workspaces/**", "GET", ""),
         RoutePermission::new("/api/cloud/provider/workspaces/**", "POST", ""),
-        // #4240 — the handler scopes this list to the authenticated customer org.
+        // #4240 — public AI offer browse, caller-scoped subscription discovery
+        // and the exact-tenant usage read contract. Handlers still enforce the
+        // caller scope; RBAC only admits authenticated (or public) callers.
+        RoutePermission::new("/api/cloud/ai/offers", "GET", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/ai/subscriptions/mine", "GET", ""),
+        RoutePermission::new("/api/cloud/ai/subscriptions/:id/usage", "GET", ""),
+        RoutePermission::new("/api/cloud/ai/provider/usage", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "GET", ""),
         RoutePermission::new("/api/cloud/payment-cards", "POST", ""),
         RoutePermission::new("/api/cloud/payment-cards/setup", "POST", ""),

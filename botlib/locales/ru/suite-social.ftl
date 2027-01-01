@@ -102,6 +102,7 @@ social-publishing-connected = Подключено
 social-publishing-reconnect-needed = Нужно переподключение
 social-publishing-not-connected = Не подключено
 social-publishing-unsupported-media = Неподдерживаемый тип медиа
+social-publishing-unsupported-destination = Неподдерживаемый пункт назначения
 social-publishing-status-sent = Отправлено
 social-publishing-status-failed = Ошибка
 social-publishing-status-queued = В очереди

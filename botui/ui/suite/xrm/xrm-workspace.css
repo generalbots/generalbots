@@ -327,3 +327,25 @@
     min-block-size: 44px;
     cursor: pointer;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .xrm-container :is(button, input, select, textarea, summary, a.btn) {
+        min-height: 44px;
+    }
+    .xrm-container :is(button, .xrm-tab, .xrm-mobile-nav, input[type="checkbox"], input[type="radio"]) {
+        min-width: 44px;
+    }
+    .xrm-container .xrm-record-actions button {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    .xrm-container .toolbar-overflow-btn,
+    #xp-editor .toolbar-overflow-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+    .xrm-container .toolbar-overflow-menu .tb-overflow-item,
+    #xp-editor .toolbar-overflow-menu .tb-overflow-item {
+        min-height: 44px;
+    }
+}

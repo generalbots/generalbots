@@ -102,6 +102,7 @@ social-publishing-connected = Connesso
 social-publishing-reconnect-needed = Riconnessione necessaria
 social-publishing-not-connected = Non connesso
 social-publishing-unsupported-media = Media non supportato
+social-publishing-unsupported-destination = Destinazione non supportata
 social-publishing-status-sent = Inviato
 social-publishing-status-failed = Non riuscito
 social-publishing-status-queued = In coda

@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = Diese Quittung konnte nicht wiederholt werden
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = Wartende Belege verarbeiten
 campaigns-publishing-unsupported-media = Nicht unterstütztes Medium
+campaigns-publishing-unsupported-destination = Nicht unterstütztes Ziel
 campaigns-publishing-status-sent = Gesendet
 campaigns-publishing-col-idempotency = Idempotenzschlüssel
 campaigns-publishing-content-required = Schreiben Sie vor dem Veröffentlichen Inhalt.

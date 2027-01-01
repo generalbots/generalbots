@@ -78,6 +78,7 @@ video-publishing-connected = Подключено
 video-publishing-reconnect-needed = Нужно переподключение
 video-publishing-not-connected = Не подключено
 video-publishing-unsupported-media = Неподдерживаемый тип медиа
+video-publishing-unsupported-destination = Неподдерживаемый пункт назначения
 video-publishing-status-sent = Отправлено
 video-publishing-status-failed = Ошибка
 video-publishing-status-queued = В очереди

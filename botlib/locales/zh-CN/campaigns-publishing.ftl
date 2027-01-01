@@ -44,6 +44,7 @@ campaigns-publishing-retry-error = 无法重试此回执。
 # #4577 shared publishing destinations and receipts
 campaigns-publishing-process = 处理排队回执
 campaigns-publishing-unsupported-media = 不支持的媒体
+campaigns-publishing-unsupported-destination = 不支持的发布目标
 campaigns-publishing-status-sent = 已发送
 campaigns-publishing-col-idempotency = 幂等键
 campaigns-publishing-content-required = 发布前请填写内容。

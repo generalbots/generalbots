@@ -78,6 +78,7 @@ video-publishing-connected = 연결됨
 video-publishing-reconnect-needed = 재연결 필요
 video-publishing-not-connected = 연결 안 됨
 video-publishing-unsupported-media = 지원되지 않는 미디어
+video-publishing-unsupported-destination = 지원되지 않는 대상
 video-publishing-status-sent = 전송됨
 video-publishing-status-failed = 실패
 video-publishing-status-queued = 대기 중

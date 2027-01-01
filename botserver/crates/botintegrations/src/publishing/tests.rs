@@ -186,6 +186,28 @@ fn metadata_rejects_credentials_and_secret_like_keys() {
 }
 
 #[test]
+fn unknown_provider_fails_closed_before_any_provider_call() {
+    let matrix = built_in_publishing_matrix();
+    let error = validate_request(
+        &matrix,
+        &request("snapchat", MediaKind::Text, "unknown-1"),
+    )
+    .expect_err("unregistered destination is rejected");
+    assert_eq!(
+        error,
+        PublishError::UnknownProvider("snapchat".to_string())
+    );
+    assert_eq!(error.code(), "unknown_provider");
+    let mut double = DeterministicPublishDouble::new(matrix);
+    assert_eq!(
+        double.publish(request("snapchat", MediaKind::Text, "unknown-2")),
+        Err(PublishError::UnknownProvider("snapchat".to_string()))
+    );
+    assert_eq!(double.calls(), 0);
+    assert!(double.receipts().is_empty());
+}
+
+#[test]
 fn outbox_replays_idempotent_enqueue_and_rejects_changed_content() {
     let now = Utc::now();
     let mut outbox = PublishOutbox::new();

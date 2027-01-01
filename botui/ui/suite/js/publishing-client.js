@@ -211,7 +211,7 @@
               ? capability.max_text_chars
               : capability.max_caption_chars)
           : 0;
-        if (!capability) localError = tr("failed", "Publishing failed.");
+        if (!capability) localError = tr("unsupported-destination", "Unsupported destination");
         else if (!Render.supportsKind(capability, content.media_kind)) localError = tr("unsupported-media", "Unsupported media");
         else if (content.caption && charLimit && Render.characterCount(content.caption) > charLimit) {
           localError = tr("caption-too-long", "Caption is {count} characters; {destination} allows {limit}.", {
