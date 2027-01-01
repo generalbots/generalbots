@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = Не удалось сохранить �
 settings-preferences-saved = Сохранено в вашей учётной записи.
 settings-preferences-save-failed = Не удалось сохранить настройки. Повторите попытку.
 settings-preferences-load-failed = Не удалось загрузить сохранённые настройки; используются настройки этого браузера.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Связанные устройства
+settings-pair-device-list-empty = Нет связанных устройств.
+settings-pair-device-unknown = Неизвестное устройство
+settings-pair-device-purpose-login = Вход через браузер
+settings-pair-device-purpose-free-ai = Бесплатный ИИ-маршрутизатор
+settings-pair-device-last-seen = Последний раз: { $time }
+settings-pair-device-revoke = Отозвать
+settings-pair-device-revoked = Устройство отозвано.
+settings-pair-device-load-failed = Не удалось загрузить связанные устройства.

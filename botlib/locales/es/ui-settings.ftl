@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = No se pudo guardar la política de contr
 settings-preferences-saved = Guardado en tu cuenta.
 settings-preferences-save-failed = No se pudieron guardar tus preferencias. Inténtalo de nuevo.
 settings-preferences-load-failed = No se pudieron cargar las preferencias guardadas; se mantienen las opciones de este navegador.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Dispositivos emparejados
+settings-pair-device-list-empty = No hay dispositivos emparejados.
+settings-pair-device-unknown = Dispositivo desconocido
+settings-pair-device-purpose-login = Inicio de sesión en el navegador
+settings-pair-device-purpose-free-ai = Enrutador de IA gratuito
+settings-pair-device-last-seen = Visto por última vez: { $time }
+settings-pair-device-revoke = Revocar
+settings-pair-device-revoked = Dispositivo revocado.
+settings-pair-device-load-failed = No se pudieron cargar los dispositivos emparejados.

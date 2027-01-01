@@ -12,7 +12,7 @@
     "pairing-code-expired": ["login-pair-error-expired", "This pairing code expired. Generate a new one from your signed-in device."],
     "pairing-unavailable": ["login-pair-error-unavailable", "Pairing is unavailable right now."],
   };
-  var state = { busy: false, status: null };
+  var state = { busy: false, status: null, purpose: "login" };
 
   function t(key, fallback, params) {
     return typeof window.gbT === "function"
@@ -43,6 +43,30 @@
       parts.push(normalized.slice(i, i + 4));
     }
     return parts.join("-");
+  }
+
+  function deviceLabel() {
+    try {
+      var ua = String((typeof navigator !== "undefined" && navigator.userAgent) || "");
+      var platform = String(
+        (typeof navigator !== "undefined" &&
+          ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform)) ||
+        ""
+      ).trim();
+      var browser = /Edg\//.test(ua)
+        ? "Edge"
+        : /Firefox\//.test(ua)
+          ? "Firefox"
+          : /Chrome\//.test(ua)
+            ? "Chrome"
+            : /Safari\//.test(ua)
+              ? "Safari"
+              : "";
+      var label = [platform, browser].filter(Boolean).join(" ").slice(0, 120);
+      return label || "Browser";
+    } catch (_) {
+      return "Browser";
+    }
   }
 
   function localized(key, fallback, params) {
@@ -177,7 +201,7 @@
       credentials: "same-origin",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: code }),
+      body: JSON.stringify({ code: code, device_label: deviceLabel() }),
     };
     if (controller) options.signal = controller.signal;
     var succeeded = false;
@@ -276,6 +300,19 @@
       cancel.addEventListener("click", function () {
         if (state.busy) return;
         var input = byId("pair-device-code");
+        var code = normalizeCode(input ? input.value : "");
+        if (code) {
+          try {
+            fetch("/api/auth/pair/deny", {
+              method: "POST",
+              credentials: "same-origin",
+              cache: "no-store",
+              keepalive: true,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ code: code, purpose: state.purpose === "free-ai" ? "free-ai" : "login" }),
+            }).catch(function () { /* cancellation stays local if offline */ });
+          } catch (_) { /* fetch unavailable */ }
+        }
         if (input) input.value = "";
         setLocalizedStatus("info", "login-pair-cancelled", "Pairing cancelled. No sign-in was completed.");
         if (input && typeof input.focus === "function") input.focus();
@@ -289,8 +326,10 @@
     };
     var query = readQuery();
     if (!query.code) return;
+    var freeAi = query.purpose === "free-ai" || query.purpose === "free_ai" || query.purpose === "freeai";
+    state.purpose = freeAi ? "free-ai" : "login";
     openPanel(true);
-    if (query.purpose === "free-ai" || query.purpose === "free_ai" || query.purpose === "freeai") {
+    if (freeAi) {
       showFreeAiCode(query.code);
       return;
     }

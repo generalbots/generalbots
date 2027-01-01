@@ -27,7 +27,7 @@ pub async fn list(
     if !crate::llm::free_relay::is_connected(user.user_id) {
         for account in accounts.iter_mut() {
             if account.get("provider").and_then(Value::as_str) == Some(ai_accounts::FREE) {
-                super::free::attach_pairing(account, user.user_id, &headers);
+                super::free::attach_pairing(account, &state.conn, user.user_id, &headers);
             }
         }
     }
@@ -316,7 +316,7 @@ pub async fn status(
             }
         }
         if !connected {
-            super::free::attach_pairing(&mut account, user.user_id, &headers);
+            super::free::attach_pairing(&mut account, &state.conn, user.user_id, &headers);
         }
         return Ok(Json(json!({
             "account": account,
@@ -415,7 +415,7 @@ pub async fn disconnect(
                 user.user_id,
                 json!({ "type": "unlink", "provider": ai_accounts::FREE }),
             );
-            super::free::clear_pairing_for_user(user.user_id);
+            super::free::clear_pairing_for_user(&state.conn, user.user_id);
             ai_accounts::update_status(
                 &state.conn,
                 user.user_id,

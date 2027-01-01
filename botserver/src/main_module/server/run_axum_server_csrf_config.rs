@@ -63,6 +63,9 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             // exists yet, so it is a credential-entry route fenced by the
             // same-origin check below.
             "/api/auth/pair/claim".into(),
+            // #4638 — confirmation-screen denial consumes the same one-time code
+            // and never mints a session; keep it same-origin fenced below.
+            "/api/auth/pair/deny".into(),
             // Anonymous client-side error telemetry; mutates no session state.
             "/api/client-errors".into(),
             // Peer machine-to-machine routes (#2141): a peer presents the shared
@@ -143,6 +146,9 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             // #4638 — login device pairing claim presents a one-time code; keep
             // the exemption fenced to the same origin like the login POSTs.
             "/api/auth/pair/claim".into(),
+            // #4638 — confirmation-screen denial consumes the same one-time code
+            // and never mints a session; keep it same-origin fenced below.
+            "/api/auth/pair/deny".into(),
             // #2815 — the logout exemption is only honoured for a request
             // whose Origin/Referer is the same host, so another site cannot
             // force a sign-out or probe the cookie's scope.

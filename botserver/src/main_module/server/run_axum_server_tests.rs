@@ -287,6 +287,7 @@ mod csrf_exemption_tests {
             "/caldav/principal",
             "/api/ai-accounts/free/pair",
             "/api/auth/pair/claim",
+            "/api/auth/pair/deny",
         ] {
             assert!(manager.is_exempt_path(path), "{path} must stay exempt");
         }
@@ -298,6 +299,7 @@ mod csrf_exemption_tests {
     fn login_pair_claim_is_same_origin_exempt() {
         let manager = production_manager();
         assert!(manager.is_exempt_path("/api/auth/pair/claim"));
+        assert!(manager.is_exempt_path("/api/auth/pair/deny"));
         assert!(manager
             .config()
             .origin_check_paths

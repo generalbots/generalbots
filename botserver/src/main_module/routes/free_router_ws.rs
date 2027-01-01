@@ -18,6 +18,7 @@ use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use botcore::shared::state::AppState;
+use botsecurity_auth::device_pairing;
 
 use crate::core::ai_accounts;
 use crate::llm::free_relay::{self, FreeBridgeInfo};
@@ -61,11 +62,26 @@ fn token_from(headers: &HeaderMap, params: &FreeRouterQuery) -> Option<String> {
         .map(str::to_string)
 }
 
-fn resolve_user(headers: &HeaderMap, params: &FreeRouterQuery) -> Option<Uuid> {
+fn resolve_session(headers: &HeaderMap, params: &FreeRouterQuery) -> Option<(Uuid, String)> {
     let token = token_from(headers, params)?;
     let (raw_id, _roles) =
         crate::main_module::routes::anonymous_auth::resolve_token_user(&token)?;
-    Some(derive_stable_user_uuid(&raw_id))
+    let user_id = derive_stable_user_uuid(&raw_id);
+    let token_hash = device_pairing::hash_token(&token);
+    Some((user_id, token_hash))
+}
+
+fn session_revoked(state: &AppState, token_hash: &str) -> bool {
+    let Ok(mut conn) = state.conn.get() else {
+        return false;
+    };
+    match device_pairing::grant_is_revoked(&mut conn, token_hash) {
+        Ok(revoked) => revoked,
+        Err(error) => {
+            log::warn!("free router: device revocation lookup failed: {error}");
+            false
+        }
+    }
 }
 
 fn bounded(value: Option<&Value>, max: usize) -> Option<String> {
@@ -139,15 +155,21 @@ pub async fn free_router_ws(
     Query(params): Query<FreeRouterQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let Some(user_id) = resolve_user(&headers, &params) else {
+    let Some((user_id, token_hash)) = resolve_session(&headers, &params) else {
         return (StatusCode::UNAUTHORIZED, "authentication required").into_response();
     };
+    if session_revoked(&state, &token_hash) {
+        return (StatusCode::UNAUTHORIZED, "paired device was revoked").into_response();
+    }
+    if let Ok(mut conn) = state.conn.get() {
+        device_pairing::touch_grant(&mut conn, &token_hash);
+    }
     ws.max_message_size(16 * 1024 * 1024)
         .max_frame_size(16 * 1024 * 1024)
-        .on_upgrade(move |socket| serve(socket, state, user_id))
+        .on_upgrade(move |socket| serve(socket, state, user_id, token_hash))
 }
 
-async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid) {
+async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid, token_hash: String) {
     let (mut sender, mut receiver) = socket.split();
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
     let writer = tokio::spawn(async move {
@@ -165,6 +187,13 @@ async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid) {
         let Ok(message) = incoming else {
             break;
         };
+        if session_revoked(&state, &token_hash) {
+            let _ = out_tx.send(
+                json!({ "type": "unlink", "provider": ai_accounts::FREE, "reason": "revoked" })
+                    .to_string(),
+            );
+            break;
+        }
         match message {
             Message::Text(text) => {
                 let Ok(frame) = serde_json::from_str::<Value>(&text) else {

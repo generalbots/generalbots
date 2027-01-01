@@ -61,6 +61,9 @@ pub(crate) fn anonymous_routes() -> Vec<RoutePermission> {
         // #4638 — login device pairing claim consumes a short-lived code from
         // an already signed-in page; start/status stay authenticated.
         RoutePermission::new("/api/auth/pair/claim", "POST", "").with_anonymous(true),
+        // #4638 — confirmation-screen denial marks a pending request denied; it
+        // never issues a session and stays same-origin fenced.
+        RoutePermission::new("/api/auth/pair/deny", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/login", "POST", "").with_anonymous(true),
         RoutePermission::new("/api/cloud/auth/signup", "POST", "").with_anonymous(true),
         // #4591 — login provider discovery is anonymous read-only and returns

@@ -21,7 +21,8 @@ use crate::provider_workspace::grants::{
 };
 use crate::provider_workspace::model::{HandoffTarget, ProviderError};
 use crate::provider_workspace::products::{
-    list_provider_offer_revisions, list_provider_products, publish_provider_offer_revision,
+    list_provider_offer_revisions, list_provider_partner_plan_audit, list_provider_products,
+    publish_provider_offer_revision,
 };
 use crate::provider_workspace::settings::resolve_handoff;
 use crate::provider_workspace::workspaces::{
@@ -103,6 +104,10 @@ pub fn configure_provider_workspace_routes() -> Router<Arc<SaasService>> {
         .route(
             "/api/cloud/provider/workspaces/:provider_org_id/offers",
             get(list_provider_offer_revisions).post(publish_provider_offer_revision),
+        )
+        .route(
+            "/api/cloud/provider/workspaces/:provider_org_id/plans/audit",
+            get(list_provider_partner_plan_audit),
         )
         .route(
             "/api/cloud/provider/workspaces/:provider_org_id/billing/invoices",

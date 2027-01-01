@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = Could not save the password policy. Try 
 settings-preferences-saved = Saved to your account.
 settings-preferences-save-failed = Could not save your preferences. Try again.
 settings-preferences-load-failed = Saved preferences could not be loaded; this browser's choices are kept.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Paired devices
+settings-pair-device-list-empty = No paired devices.
+settings-pair-device-unknown = Unknown device
+settings-pair-device-purpose-login = Browser sign-in
+settings-pair-device-purpose-free-ai = Free AI Router
+settings-pair-device-last-seen = Last seen: { $time }
+settings-pair-device-revoke = Revoke
+settings-pair-device-revoked = Device revoked.
+settings-pair-device-load-failed = Could not load paired devices.

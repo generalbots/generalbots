@@ -11,7 +11,8 @@ use axum::extract::State;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use botcore::shared::state::AppState;
-use botsecurity_auth::device_pairing::{self, PairingKind, PairingError};
+use botlib::db_pool::DbPool;
+use botsecurity_auth::device_pairing::{self, PairingError, PairingKind};
 use diesel::RunQueryDsl;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -119,15 +120,36 @@ pub(super) fn pairing_payload(
     })
 }
 
-/// Adds the active Free AI pairing payload to an account JSON object.
-pub(super) fn attach_pairing(account: &mut Value, user_id: Uuid, headers: &HeaderMap) {
-    let Some(pairing) = device_pairing::active_pairing_code(user_id, PairingKind::FreeAi) else {
+/// Adds the active Free AI pairing request metadata to an account JSON object.
+/// The raw code is only returned once by `connect_free`; later reads expose
+/// the request id and expiry so the database never needs plaintext codes.
+pub(super) fn attach_pairing(
+    account: &mut Value,
+    pool: &DbPool,
+    user_id: Uuid,
+    headers: &HeaderMap,
+) {
+    let active = pool
+        .get()
+        .ok()
+        .and_then(|mut conn| device_pairing::active_pairing(&mut conn, user_id, PairingKind::FreeAi));
+    let Some(active) = active else {
         return;
     };
     let base = login_base_url(headers);
-    let payload = pairing_payload(&pairing.code, pairing.expires_at, PairingKind::FreeAi, &base);
+    let expires_in = (active.expires_at - device_pairing::now()).max(0);
+    let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(active.expires_at, 0)
+        .map(|stamp| stamp.to_rfc3339())
+        .unwrap_or_else(|| active.expires_at.to_string());
+    let payload = json!({
+        "request_id": active.id,
+        "purpose": active.kind.as_str(),
+        "verification_uri": format!("{}/login", base.trim_end_matches('/')),
+        "expires_in": expires_in,
+        "expires_at": expires_at,
+        "device_label": active.device_label,
+    });
     if let Some(fields) = account.as_object_mut() {
-        fields.insert("pairing_code".into(), json!(pairing.code));
         fields.insert("pairing".into(), payload);
     }
 }
@@ -161,20 +183,30 @@ pub(super) fn connect_free(
             "message": "The free AI router is connected through the General Bots browser extension."
         })));
     }
-    let pairing = device_pairing::create_pairing_code(user_id, PairingKind::FreeAi).map_err(
-        |error| {
+    let issued = {
+        let mut conn = state.conn.get().map_err(|_| pairing_unavailable_error(locale))?;
+        device_pairing::create_pairing(
+            &mut conn,
+            user_id,
+            PairingKind::FreeAi,
+            None,
+        )
+        .map_err(|error| {
             let code = error.code();
             log::warn!("free connect: pairing unavailable: {code}");
             pairing_unavailable_error(locale)
-        },
-    )?;
+        })?
+    };
     let base = login_base_url(headers);
-    let payload = pairing_payload(&pairing.code, pairing.expires_at, PairingKind::FreeAi, &base);
+    let mut payload = pairing_payload(&issued.code, issued.expires_at, PairingKind::FreeAi, &base);
+    if let Some(fields) = payload.as_object_mut() {
+        fields.insert("request_id".into(), json!(issued.id));
+    }
     Ok(Json(json!({
         "provider": crate::core::ai_accounts::FREE,
         "state": "waiting",
         "status": "connecting",
-        "pairing_code": pairing.code,
+        "pairing_code": issued.code,
         "pairing": payload,
         "message": FREE_PAIR_MESSAGE,
     })))
@@ -190,14 +222,19 @@ fn pairing_unavailable_error(locale: &botcore::i18n::Locale) -> ApiError {
     )
 }
 
-/// Clears the Free AI pairing code for one person.
-pub(super) fn clear_pairing_for_user(user_id: Uuid) {
-    device_pairing::clear_pairing_for_user(user_id, PairingKind::FreeAi);
+/// Cancels pending Free AI pairing requests and revokes paired devices.
+pub(super) fn clear_pairing_for_user(pool: &DbPool, user_id: Uuid) {
+    if let Ok(mut conn) = pool.get() {
+        let _ = device_pairing::cancel_pairings(&mut conn, user_id, Some(PairingKind::FreeAi));
+        let _ = device_pairing::revoke_grants(&mut conn, user_id, Some(PairingKind::FreeAi));
+    }
 }
 
 #[derive(Debug, Deserialize)]
 pub struct PairBody {
     pub code: String,
+    #[serde(default)]
+    pub device_label: Option<String>,
 }
 
 fn pair_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) {
@@ -232,22 +269,28 @@ pub async fn pair_free(
             "Enter the pairing code shown in General Bots Settings.",
         ));
     }
-    let claimed = device_pairing::claim_pairing_code(&body.code, PairingKind::FreeAi).map_err(
-        |error| match error {
-            PairingError::Invalid => pair_error(
-                StatusCode::BAD_REQUEST,
-                "This pairing code is invalid or already used.",
-            ),
-            PairingError::Expired => pair_error(
-                StatusCode::BAD_REQUEST,
-                "This pairing code expired. Generate a new one in Settings.",
-            ),
-            PairingError::Unavailable => pair_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Pairing is unavailable right now.",
-            ),
-        },
-    )?;
+    let claimed = {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|_| pair_error(StatusCode::SERVICE_UNAVAILABLE, "Pairing is unavailable right now."))?;
+        device_pairing::claim_pairing(&mut conn, &body.code, PairingKind::FreeAi).map_err(
+            |error| match error {
+                PairingError::Invalid => pair_error(
+                    StatusCode::BAD_REQUEST,
+                    "This pairing code is invalid or already used.",
+                ),
+                PairingError::Expired => pair_error(
+                    StatusCode::BAD_REQUEST,
+                    "This pairing code expired. Generate a new one in Settings.",
+                ),
+                PairingError::Unavailable => pair_error(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Pairing is unavailable right now.",
+                ),
+            },
+        )?
+    };
     let email = user_email(&state, claimed.user_id);
     let role = crate::security::user_role::resolve_user_role(&state.conn, claimed.user_id);
     let token = crate::main_module::routes::cloud_sso_handler::session::create_suite_session(
@@ -258,10 +301,26 @@ pub async fn pair_free(
         None,
     )
     .await;
+    let grant_id = state.conn.get().ok().and_then(|mut conn| {
+        device_pairing::record_grant(
+            &mut conn,
+            claimed.user_id,
+            claimed.id,
+            claimed.kind,
+            &token,
+            body.device_label.as_deref(),
+        )
+        .map_err(|error| {
+            log::warn!("free pair: device grant not recorded: {error}");
+        })
+        .ok()
+    });
     Ok(Json(json!({
         "success": true,
         "access_token": token,
         "user_id": claimed.user_id,
         "email": email,
+        "device_grant_id": grant_id,
+        "scopes": ["free-router"],
     })))
 }

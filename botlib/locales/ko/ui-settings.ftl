@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = 비밀번호 정책을 저장하지 못�
 settings-preferences-saved = 계정에 저장했습니다.
 settings-preferences-save-failed = 환경설정을 저장하지 못했습니다. 다시 시도하세요.
 settings-preferences-load-failed = 저장된 환경설정을 불러오지 못했습니다. 이 브라우저의 선택이 유지됩니다.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = 페어링된 장치
+settings-pair-device-list-empty = 페어링된 장치가 없습니다.
+settings-pair-device-unknown = 알 수 없는 장치
+settings-pair-device-purpose-login = 브라우저 로그인
+settings-pair-device-purpose-free-ai = 무료 AI 라우터
+settings-pair-device-last-seen = 마지막 확인: { $time }
+settings-pair-device-revoke = 취소
+settings-pair-device-revoked = 장치가 취소되었습니다.
+settings-pair-device-load-failed = 페어링된 장치를 불러오지 못했습니다.

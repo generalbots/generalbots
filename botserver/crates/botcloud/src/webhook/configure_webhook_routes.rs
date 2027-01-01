@@ -201,13 +201,75 @@ pub(super) async fn process_checkout_completed(
         if matches!(invoice.status.as_str(), "paid" | "partial") {
             return Ok(InboxState::Applied);
         }
-        let updated = checkout_settlement::activate(&mut conn, &invoice, session, quote.as_ref(), chrono::Utc::now())
-            .map_err(|e| format!("update invoice: {e}"))?;
+        let quote_activation = if let Some(q) = quote.as_ref() {
+            match crate::partner_plan::resolve_quote_activation_context(
+                &mut conn,
+                metadata,
+                Some(q.customer_account_branch_id),
+            ) {
+                Ok(context) => context,
+                Err(error) => {
+                    tracing::warn!(
+                        invoice_id = %invoice_id,
+                        "webhook partner activation context rejected: {error:?}"
+                    );
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let partner_plan_key = if let Some(context) = &quote_activation {
+            match crate::partner_plan::quote_partner_plan_key(&mut conn, context) {
+                Ok(key) => key,
+                Err(error) => {
+                    tracing::warn!(
+                        invoice_id = %invoice_id,
+                        "webhook partner plan key skipped: {error:?}"
+                    );
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let subscription_branch_id = quote_activation
+            .as_ref()
+            .map(|context| context.customer_branch_id);
+        let (updated, local_subscription_id) = checkout_settlement::activate_with_partner(
+            &mut conn,
+            &invoice,
+            session,
+            quote.as_ref(),
+            chrono::Utc::now(),
+            subscription_branch_id,
+            partner_plan_key.as_deref(),
+        )
+        .map_err(|e| format!("update invoice: {e}"))?;
         if updated == 0 {
             return Ok(InboxState::NeedsReview);
         }
         if invoice.amount_due < invoice.total {
             return Ok(InboxState::Applied);
+        }
+        if let (Some(context), Some(subscription_id)) = (&quote_activation, local_subscription_id) {
+            match crate::partner_plan::activate_quote_contract(
+                &mut conn,
+                subscription_id,
+                context,
+            ) {
+                Ok(Some(outcome)) => tracing::info!(
+                    invoice_id = %invoice_id,
+                    subscription_id = %subscription_id,
+                    "partner quota pinned on webhook settlement: {outcome:?}"
+                ),
+                Ok(None) => {}
+                Err(error) => tracing::warn!(
+                    invoice_id = %invoice_id,
+                    subscription_id = %subscription_id,
+                    "webhook partner quota pin failed: {error:?}"
+                ),
+            }
         }
         let plan = quote.map(|q| q.entitlement_plan).or_else(|| metadata.get("plan").cloned())
             .ok_or("missing plan")?;

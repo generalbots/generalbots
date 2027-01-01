@@ -108,6 +108,29 @@ pub(crate) async fn checkout_success(
 
     let quote = verified_quote(&session, session_id, &invoice, authenticated_branch,
         authenticated_org, mapped_customer.as_deref())?;
+    let quote_activation = if let Some(quote) = quote.as_ref() {
+        match (service.pool().get(), session.metadata.as_ref()) {
+            (Ok(mut conn), Some(metadata)) if metadata.contains_key("quote_id") => {
+                match crate::partner_plan::resolve_quote_activation_context(
+                    &mut conn,
+                    metadata,
+                    Some(quote.customer_account_branch_id),
+                ) {
+                    Ok(context) => context,
+                    Err(error) => {
+                        tracing::warn!(
+                            invoice_id = %invoice_id,
+                            "quote partner activation context rejected: {error:?}"
+                        );
+                        None
+                    }
+                }
+            }
+            _ => None,
+        }
+    } else {
+        None
+    };
     if quote.is_none() {
         // 6.5.16 branch-id isolation stores the seller branch in
         // billing_invoices.org_id. Keep the separate org comparison for older
@@ -156,12 +179,35 @@ pub(crate) async fn checkout_success(
         })));
     }
 
+    let mut partner_plan_key: Option<String> = None;
+    if let Some(context) = &quote_activation {
+        if let Ok(mut conn) = service.pool().get() {
+            match crate::partner_plan::quote_partner_plan_key(&mut conn, context) {
+                Ok(key) => partner_plan_key = key,
+                Err(error) => tracing::warn!(
+                    invoice_id = %invoice_id,
+                    "quote partner plan key skipped: {error:?}"
+                ),
+            }
+        }
+    }
+    let subscription_branch_id = quote_activation
+        .as_ref()
+        .map(|context| context.customer_branch_id);
     let now = chrono::Utc::now();
-    let transitioned = {
+    let (transitioned, local_subscription_id) = {
         let mut conn = service.pool().get()
             .map_err(|e| db_error("update pool", e))?;
-        super::checkout_settlement::activate(&mut conn, &invoice, &session, quote.as_ref(), now)
-            .map_err(|e| db_error("invoice update", e))?
+        super::checkout_settlement::activate_with_partner(
+            &mut conn,
+            &invoice,
+            &session,
+            quote.as_ref(),
+            now,
+            subscription_branch_id,
+            partner_plan_key.as_deref(),
+        )
+        .map_err(|e| db_error("invoice update", e))?
     };
     if invoice.status == "partial" || (transitioned == 1 && invoice.amount_due < invoice.total) {
         return Ok(Json(serde_json::json!({"status":"partial"})));
@@ -188,6 +234,28 @@ pub(crate) async fn checkout_success(
             "customer": session.customer,
             "subscription": session.subscription,
         })));
+    }
+
+    if let (Some(context), Some(subscription_id)) = (&quote_activation, local_subscription_id) {
+        if let Ok(mut conn) = service.pool().get() {
+            match crate::partner_plan::activate_quote_contract(
+                &mut conn,
+                subscription_id,
+                context,
+            ) {
+                Ok(Some(outcome)) => tracing::info!(
+                    invoice_id = %invoice_id,
+                    subscription_id = %subscription_id,
+                    "partner quota pinned on browser checkout return: {outcome:?}"
+                ),
+                Ok(None) => {}
+                Err(error) => tracing::warn!(
+                    invoice_id = %invoice_id,
+                    subscription_id = %subscription_id,
+                    "partner quota pin failed: {error:?}"
+                ),
+            }
+        }
     }
 
     // Integrations run only for the request that won the transition, so GL,

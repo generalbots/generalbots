@@ -226,12 +226,68 @@ assert.ok(pairingSettingsJs.includes("X-CSRF-Token"));
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(stripCssComments(pairingSettingsCss)), "pairing settings CSS uses identity tokens");
 assert.ok(!/localStorage\.setItem/.test(pairingSettingsJs), "settings pairing stores no token");
 
+// 6b. Durable PostgreSQL pairing state and paired-device revocation.
+const migrationUp = read("botserver/migrations/7.2.6-auth-device-pairings/up.sql");
+const pgPairing = read("botserver/crates/botsecurity-auth/src/device_pairing/postgres.rs");
+assert.ok(pairingMod.includes("pub mod postgres"));
+assert.ok(pairingMod.includes("hash_pairing_code") && pairingMod.includes("grant_is_revoked"));
+assert.ok(migrationUp.includes("auth_device_pairings") && migrationUp.includes("auth_device_grants"));
+assert.ok(migrationUp.includes("code_hash VARCHAR(64) NOT NULL UNIQUE"));
+assert.ok(migrationUp.includes("token_hash VARCHAR(64) NOT NULL UNIQUE"));
+assert.ok(migrationUp.includes("revoked_at TIMESTAMPTZ NULL"));
+assert.ok(migrationUp.includes("WHERE status = 'pending'"), "single pending request per user/purpose");
+assert.ok(pgPairing.includes("Sha256::digest") && pgPairing.includes("hash_token"));
+assert.ok(pgPairing.includes("grant_is_revoked") && pgPairing.includes("revoke_grant"));
+assert.ok(pgPairing.includes("list_grants") && pgPairing.includes("record_grant"));
+assert.ok(pgPairing.includes("FOR UPDATE") === false, "atomic UPDATE claim avoids read/write race");
+assert.ok(pgPairing.includes("status = 'consumed'") && pgPairing.includes("expires_at > NOW()"));
+assert.ok(!/create_pairing_code\(|active_pairing_code\(|claim_pairing_code\(/.test(freeRs),
+  "free AI routes use the durable store, not the process-local store");
+assert.ok(!/create_pairing_code\(|active_pairing_code\(|claim_pairing_code\(/.test(loginPairRs),
+  "login routes use the durable store, not the process-local store");
+assert.ok(loginPairRs.includes("pair_deny") && loginPairRs.includes("pair_devices") && loginPairRs.includes("pair_revoke"));
+assert.ok(loginPairRs.includes("/api/auth/pair/deny") || aiAccountsRs.includes("/api/auth/pair/deny"));
+assert.ok(aiAccountsRs.includes("/api/auth/pair/devices") && aiAccountsRs.includes(":grant_id/revoke"));
+assert.ok(freeRs.includes("record_grant") && freeRs.includes("device_label"));
+assert.ok(loginPairRs.includes("record_grant") && loginPairRs.includes("device_label"));
+const freeRouterWs = read("botserver/src/main_module/routes/free_router_ws.rs");
+assert.ok(freeRouterWs.includes("grant_is_revoked") && freeRouterWs.includes("touch_grant"));
+assert.ok(freeRouterWs.includes("paired device was revoked"));
+assert.ok(publicRoutes.includes('routes.credential(Method::POST, "/api/auth/pair/deny")'));
+assert.ok(rbacPublic.includes('RoutePermission::new("/api/auth/pair/deny", "POST", "").with_anonymous(true)'));
+assert.ok(csrfConfig.includes('"/api/auth/pair/deny".into()'));
+assert.ok(securityPartial.includes('id="settings-pair-devices"'));
+assert.ok(pairingSettingsJs.includes("/api/auth/pair/devices"));
+assert.ok(pairingSettingsJs.includes("/revoke"));
+assert.ok(pairingSettingsJs.includes("data-pair-device-revoke"));
+assert.ok(pairingSettingsJs.includes("loadDevices") && pairingSettingsJs.includes("revokeDevice"));
+assert.ok(pairJs.includes("/api/auth/pair/deny"));
+assert.ok(pairJs.includes("device_label"));
+for (const locale of LOCALES) {
+  const settingsCatalog = read(`botlib/locales/${locale}/ui-settings.ftl`);
+  for (const key of [
+    "settings-pair-device-list-title",
+    "settings-pair-device-list-empty",
+    "settings-pair-device-unknown",
+    "settings-pair-device-purpose-login",
+    "settings-pair-device-purpose-free-ai",
+    "settings-pair-device-last-seen",
+    "settings-pair-device-revoke",
+    "settings-pair-device-revoked",
+    "settings-pair-device-load-failed",
+  ]) {
+    assert.ok(settingsCatalog.includes(`${key} = `), `${locale} missing ${key}`);
+  }
+}
+
 // 7. BotBook documents the behavior.
 const botbook = read("botbook/src/07-user-interface/apps/auth.md");
 assert.ok(botbook.includes("Device pairing (#4638)"));
 assert.ok(botbook.includes("/api/auth/pair/start"));
 assert.ok(botbook.includes("/api/auth/pair/claim"));
 assert.ok(botbook.includes("Free AI browser pairing"));
+assert.ok(botbook.includes("auth_device_pairings") === false, "BotBook stays user-facing without internal table names");
+assert.ok(botbook.includes("SHA-256") && botbook.includes("/api/auth/pair/deny") && botbook.includes("/api/auth/pair/devices"));
 
 // 8. Pure JS helpers load and normalize codes deterministically.
 const vm = require("vm");

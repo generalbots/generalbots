@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = Die Passwortrichtlinie konnte nicht gesp
 settings-preferences-saved = In Ihrem Konto gespeichert.
 settings-preferences-save-failed = Ihre Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.
 settings-preferences-load-failed = Gespeicherte Einstellungen konnten nicht geladen werden; die Auswahl dieses Browsers bleibt erhalten.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Gekoppelte Geräte
+settings-pair-device-list-empty = Keine gekoppelten Geräte.
+settings-pair-device-unknown = Unbekanntes Gerät
+settings-pair-device-purpose-login = Browser-Anmeldung
+settings-pair-device-purpose-free-ai = Kostenloser KI-Router
+settings-pair-device-last-seen = Zuletzt gesehen: { $time }
+settings-pair-device-revoke = Widerrufen
+settings-pair-device-revoked = Gerät widerrufen.
+settings-pair-device-load-failed = Gekoppelte Geräte konnten nicht geladen werden.

@@ -135,9 +135,9 @@ or choose **Close** to return to the calculator without submitting the form.
 
 ## Managing sign-in providers
 
-Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. Save the configuration before saving a new client secret. The form never displays a stored secret.
+Platform superadmins can open **Authentication → Identity providers** and choose Google or Microsoft. The list shows whether each provider is configured, enabled, disabled or needs attention together with the last update information and copyable login and callback URLs. Save the configuration before saving a new client secret; Microsoft also accepts `common` or a tenant UUID and optional allowed email domains. The form never displays a stored secret, and rotating a secret replaces the Vault entry without putting the value in storage, URLs, attributes or logs.
 
-**Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret.
+**Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret. Changes take effect on the login page the next time it loads; the navigation entry stays hidden for non-admins and every admin API call is authorized server-side.
 
 ## Managing SaaS providers
 

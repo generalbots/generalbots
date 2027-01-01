@@ -12,6 +12,7 @@
     active: false,
     generation: 0,
     code: "",
+    requestId: "",
     expiresAt: 0,
     pollTimer: null,
     tickTimer: null,
@@ -181,10 +182,14 @@
     var generation = state.generation;
     json("/api/auth/pair/status", { cache: "no-store" }).then(function (data) {
       if (!state.active || generation !== state.generation) return;
-      if (data && data.active && data.pairing && data.pairing.code) {
-        // Status describes the most recent code for this account. Another
+      if (data && data.active && data.pairing) {
+        // Status describes the most recent request for this account. Another
         // tab can generate one without consent to display it in this tab.
-        if (data.pairing.code !== state.code) {
+        var remoteId = String(data.pairing.request_id || "");
+        var replaced = state.requestId
+          ? (remoteId ? remoteId !== state.requestId : false)
+          : (data.pairing.code ? data.pairing.code !== state.code : false);
+        if (replaced) {
           stop();
           say("info", t("settings-pair-device-inactive", "This code is no longer active. Check the other device."));
           return;
@@ -209,6 +214,7 @@
   function stop() {
     state.generation += 1;
     state.code = "";
+    state.requestId = "";
     state.active = false;
     state.busy = false;
     stopTimers();
@@ -233,6 +239,7 @@
       state.expiresAt = isFinite(parsed) ? parsed : Date.now() + Math.max(0, expiresIn) * 1000;
       if (!isFinite(state.expiresAt) || state.expiresAt <= Date.now()) return expire();
       state.code = pairing.code;
+      state.requestId = String(pairing.request_id || "");
       render(pairing);
       state.active = true;
       say("info", expiresText(state.expiresAt));
@@ -258,6 +265,73 @@
     });
   }
 
+  function renderDevices(devices) {
+    var list = byId("settings-pair-devices");
+    if (!list) return;
+    var items = Array.isArray(devices) ? devices : [];
+    if (!items.length) {
+      list.innerHTML = '<p class="setting-desc">' +
+        escapeHtml(t("settings-pair-device-list-empty", "No paired devices.")) + "</p>";
+      return;
+    }
+    list.innerHTML = '<h3 class="form-label">' +
+      escapeHtml(t("settings-pair-device-list-title", "Paired devices")) + "</h3>" +
+      '<ul class="settings-pair-device-list">' +
+      items.map(function (item) {
+        var label = String(item.device_label || "").trim() ||
+          t("settings-pair-device-unknown", "Unknown device");
+        var purpose = item.purpose === "free-ai"
+          ? t("settings-pair-device-purpose-free-ai", "Free AI Router")
+          : t("settings-pair-device-purpose-login", "Browser sign-in");
+        var seen = String(item.last_seen_at || item.created_at || "").slice(0, 16).replace("T", " ");
+        var params = { time: seen };
+        return '<li class="settings-pair-device-item" data-pair-device-id="' +
+          escapeHtml(item.id) + '"><span class="settings-pair-device-meta"><strong>' +
+          escapeHtml(label) + "</strong> · " + escapeHtml(purpose) +
+          (seen ? " · " + escapeHtml(fill(t("settings-pair-device-last-seen", "Last seen: {time}"), params)) : "") +
+          '</span><button type="button" class="btn-secondary btn-sm" data-pair-device-revoke="' +
+          escapeHtml(item.id) + '">' +
+          escapeHtml(t("settings-pair-device-revoke", "Revoke")) + "</button></li>";
+      }).join("") + "</ul>";
+  }
+
+  function loadDevices() {
+    if (!byId("settings-pair-devices")) return;
+    json("/api/auth/pair/devices", { cache: "no-store" }).then(function (data) {
+      renderDevices(data && data.devices);
+    }).catch(function () {
+      var list = byId("settings-pair-devices");
+      if (list) {
+        list.innerHTML = '<p class="setting-desc" role="alert">' +
+          escapeHtml(t("settings-pair-device-load-failed", "Could not load paired devices.")) + "</p>";
+      }
+    });
+  }
+
+  function revokeDevice(grantId) {
+    if (!grantId) return;
+    json("/api/auth/pair/devices/" + encodeURIComponent(grantId) + "/revoke", {
+      method: "POST",
+      body: "{}",
+    }).then(function () {
+      say("info", t("settings-pair-device-revoked", "Device revoked."));
+      loadDevices();
+    }).catch(function () {
+      say("error", t("settings-pair-device-load-failed", "Could not load paired devices."));
+    });
+  }
+
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var revoke = target.closest("[data-pair-device-revoke]");
+    if (revoke) {
+      event.preventDefault();
+      revokeDevice(revoke.getAttribute("data-pair-device-revoke"));
+      return;
+    }
+  });
+
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -277,7 +351,8 @@
     if (typeof previousHook === "function") {
       try { previousHook(section); } catch (e) { /* previous hook failed */ }
     }
-    if (section !== "security") stop();
+    if (section === "security") loadDevices();
+    else stop();
   };
 
   window.GBSettingsPairing = {
@@ -286,5 +361,7 @@
     expiresText: expiresText,
     render: render,
     stop: stop,
+    loadDevices: loadDevices,
+    revokeDevice: revokeDevice,
   };
 })();

@@ -349,7 +349,7 @@
             currency: String((el("provider-offer-currency") || {}).value || "USD").toUpperCase(),
             billing_period: (el("provider-offer-period") || {}).value || "monthly",
             description: (el("provider-offer-description") || {}).value || "",
-            requirements: []
+            requirements: {}
           };
           app.api.request("/" + encodeURIComponent(providerId) + "/offers", { method: "POST", body: body }).then(function () {
             if (!app.isCurrent(token, providerId)) return;

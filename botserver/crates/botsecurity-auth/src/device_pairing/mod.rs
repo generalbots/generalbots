@@ -15,6 +15,13 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub mod fixture;
+pub mod postgres;
+
+pub use postgres::{
+    active_pairing, cancel_pairings, claim_pairing, create_pairing, deny_pairing, grant_is_revoked,
+    hash_pairing_code, hash_token, list_grants, record_grant, revoke_grant, revoke_grants,
+    touch_grant, ActivePairing, DeviceGrant, IssuedPairing,
+};
 
 /// Pairing codes live for ten minutes.
 pub const CODE_TTL_SECS: i64 = 10 * 60;

@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = Impossible d'enregistrer la politique de
 settings-preferences-saved = Enregistré dans votre compte.
 settings-preferences-save-failed = Impossible d'enregistrer vos préférences. Réessayez.
 settings-preferences-load-failed = Impossible de charger les préférences enregistrées ; les choix de ce navigateur sont conservés.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Appareils associés
+settings-pair-device-list-empty = Aucun appareil associé.
+settings-pair-device-unknown = Appareil inconnu
+settings-pair-device-purpose-login = Connexion au navigateur
+settings-pair-device-purpose-free-ai = Routeur IA gratuit
+settings-pair-device-last-seen = Dernière activité : { $time }
+settings-pair-device-revoke = Révoquer
+settings-pair-device-revoked = Appareil révoqué.
+settings-pair-device-load-failed = Impossible de charger les appareils associés.

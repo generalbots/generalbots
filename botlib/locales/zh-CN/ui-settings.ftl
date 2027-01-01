@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = 无法保存密码策略，请重试。
 settings-preferences-saved = 已保存到您的账户。
 settings-preferences-save-failed = 无法保存您的偏好设置，请重试。
 settings-preferences-load-failed = 无法加载已保存的偏好设置；将保留此浏览器的选择。
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = 已配对设备
+settings-pair-device-list-empty = 没有已配对设备。
+settings-pair-device-unknown = 未知设备
+settings-pair-device-purpose-login = 浏览器登录
+settings-pair-device-purpose-free-ai = 免费 AI 路由器
+settings-pair-device-last-seen = 上次出现：{ $time }
+settings-pair-device-revoke = 撤销
+settings-pair-device-revoked = 设备已撤销。
+settings-pair-device-load-failed = 无法加载已配对设备。

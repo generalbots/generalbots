@@ -403,3 +403,26 @@ pub(crate) async fn publish_provider_offer_revision(
             .map(|quota| quota.policy_sha256.clone()),
     })))
 }
+
+
+/// `GET /api/cloud/provider/workspaces/:provider_org_id/plans/audit`
+/// Operator-visible history of partner offer-revision quota policies and
+/// contract activation pins for this provider organization.
+pub(crate) async fn list_provider_partner_plan_audit(
+    State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
+    Path(provider_org_id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ProviderError> {
+    let mut conn = service.pool().get().map_err(|_| ProviderError::Database)?;
+    require_provider(
+        &mut conn,
+        &headers,
+        provider_org_id,
+        ProviderScope::ProductsRead,
+    )?;
+    let entries = crate::partner_plan::list_partner_plan_audit(&mut conn, provider_org_id, 100)?;
+    Ok(Json(serde_json::json!({
+        "provider_org_id": provider_org_id,
+        "entries": entries,
+    })))
+}

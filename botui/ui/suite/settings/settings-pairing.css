@@ -76,3 +76,26 @@
     height: 160px;
   }
 }
+
+.settings-pair-device-list {
+  display: grid;
+  gap: var(--id-space-2);
+  margin: var(--id-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-pair-device-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding-block: var(--id-space-2);
+  border-top: var(--id-stroke) solid var(--id-line);
+}
+
+.settings-pair-device-meta {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

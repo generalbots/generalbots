@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = パスワードポリシーを保存で�
 settings-preferences-saved = アカウントに保存しました。
 settings-preferences-save-failed = 設定を保存できませんでした。もう一度お試しください。
 settings-preferences-load-failed = 保存済みの設定を読み込めませんでした。このブラウザの選択が保持されます。
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = ペアリング済みデバイス
+settings-pair-device-list-empty = ペアリング済みデバイスはありません。
+settings-pair-device-unknown = 不明なデバイス
+settings-pair-device-purpose-login = ブラウザーでのサインイン
+settings-pair-device-purpose-free-ai = 無料 AI ルーター
+settings-pair-device-last-seen = 最終確認: { $time }
+settings-pair-device-revoke = 取り消す
+settings-pair-device-revoked = デバイスを取り消しました。
+settings-pair-device-load-failed = ペアリング済みデバイスを読み込めませんでした。

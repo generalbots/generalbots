@@ -1453,3 +1453,14 @@ settings-directory-policy-save-failed = Impossibile salvare i criteri password. 
 settings-preferences-saved = Salvato nel tuo account.
 settings-preferences-save-failed = Impossibile salvare le preferenze. Riprova.
 settings-preferences-load-failed = Impossibile caricare le preferenze salvate; vengono mantenute le scelte di questo browser.
+
+# #4638 — paired device revocation in Settings → Security.
+settings-pair-device-list-title = Dispositivi associati
+settings-pair-device-list-empty = Nessun dispositivo associato.
+settings-pair-device-unknown = Dispositivo sconosciuto
+settings-pair-device-purpose-login = Accesso dal browser
+settings-pair-device-purpose-free-ai = Router IA gratuito
+settings-pair-device-last-seen = Ultimo accesso: { $time }
+settings-pair-device-revoke = Revoca
+settings-pair-device-revoked = Dispositivo revocato.
+settings-pair-device-load-failed = Impossibile caricare i dispositivi associati.

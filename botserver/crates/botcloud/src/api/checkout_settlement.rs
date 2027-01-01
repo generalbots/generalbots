@@ -112,6 +112,21 @@ pub(crate) fn activate(
     quote: Option<&QuoteSnapshot>,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<usize, Box<dyn std::error::Error + Send + Sync>> {
+    Ok(activate_with_partner(db, invoice, session, quote, now, None, None)?.0)
+}
+
+/// Same activation, optionally binding the created subscription to a
+/// customer branch and explicit partner plan key, and returning the created
+/// subscription id so the caller can pin the accepted offer revision.
+pub(crate) fn activate_with_partner(
+    db: &mut diesel::PgConnection,
+    invoice: &BillingInvoice,
+    session: &StripeCheckoutSession,
+    quote: Option<&QuoteSnapshot>,
+    now: chrono::DateTime<chrono::Utc>,
+    subscription_branch_id: Option<uuid::Uuid>,
+    plan_key_override: Option<&str>,
+) -> Result<(usize, Option<uuid::Uuid>), Box<dyn std::error::Error + Send + Sync>> {
     use crate::integration::{create_billing_subscription, NewSubscription};
     use crate::webhook::processor_mapping::{
         append_marker, current_processor_identity, encode_invoice_marker,
@@ -124,7 +139,7 @@ pub(crate) fn activate(
     }
     db.transaction(|db| {
         if settle(db, invoice, now)? == 0 {
-            return Ok(0);
+            return Ok((0, None));
         }
         let (plan, amount, period, next_invoice) = if let Some(q) = quote {
             (
@@ -144,10 +159,11 @@ pub(crate) fn activate(
         };
         let local_subscription_id = create_billing_subscription(NewSubscription {
             conn: db,
-            branch_id: invoice.branch_id,
+            branch_id: subscription_branch_id.unwrap_or(invoice.branch_id),
             customer_name: &invoice.customer_name,
             customer_email: invoice.customer_email.as_deref().unwrap_or(""),
             plan,
+            plan_key_override,
             total: &amount,
             currency: &invoice.currency,
             invoice_id: invoice.id,
@@ -175,7 +191,7 @@ pub(crate) fn activate(
         if updated != 1 {
             return Err("invoice marker update failed".into());
         }
-        Ok(1)
+        Ok((1, Some(local_subscription_id)))
     })
 }
 

@@ -140,6 +140,10 @@ pub struct NewSubscription<'a> {
     pub customer_name: &'a str,
     pub customer_email: &'a str,
     pub plan: &'a str,
+    /// Optional explicit contract plan key (for a pinned partner offer
+    /// revision, `partner:<offer_id>:<revision>`). When absent the catalog
+    /// plan is resolved from `plan` as before.
+    pub plan_key_override: Option<&'a str>,
     pub total: &'a bigdecimal::BigDecimal,
     pub currency: &'a str,
     pub invoice_id: Uuid,
@@ -154,6 +158,7 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         customer_name,
         customer_email,
         plan,
+        plan_key_override,
         total,
         currency,
         invoice_id,
@@ -171,12 +176,15 @@ pub fn create_billing_subscription(subscription: NewSubscription<'_>) -> Result<
         now.date_naive() + chrono::Duration::days(365)
     });
 
-    let plan_key = botbilling::entitlements::resolve_plan_key_for_contract(
-        Some(plan),
-        Some(&format!("Assinatura {plan} - {frequency}")),
-        0,
-    )
-    .map_err(|e| e.to_string())?;
+    let plan_key = match plan_key_override {
+        Some(explicit) if !explicit.trim().is_empty() => explicit.trim().to_string(),
+        _ => botbilling::entitlements::resolve_plan_key_for_contract(
+            Some(plan),
+            Some(&format!("Assinatura {plan} - {frequency}")),
+            0,
+        )
+        .map_err(|e| e.to_string())?,
+    };
     let inserted = diesel::sql_query(
         r#"INSERT INTO billing_recurring
            (id, branch_id, customer_name, customer_email, status, frequency, interval_count,

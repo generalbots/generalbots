@@ -68,6 +68,15 @@ operator tier still has finite limits, including a concurrency ceiling.
 Branch quota settings can lower a pinned limit. A higher or unlimited branch
 setting cannot raise the allowance on the pinned partner revision.
 
+A partner offer revision can carry a structured quota policy validated against
+the platform safety ceilings when it is published. On quote checkout, both the
+browser return and the webhook settlement store the accepted
+`partner:<offer_id>:<revision>` plan key on the customer subscription and pin
+that revision's immutable quota snapshot to the contract. Later revisions do
+not change the pinned limits. Provider staff with Products read access can
+review the offer-publication and contract-pin audit history at
+`GET /api/cloud/provider/workspaces/:provider_org_id/plans/audit`.
+
 The organization creation guard counts pending reservations against the
 pinned allowance for bots, users, apps and knowledge base documents.
 Workspace creation uses the bot allowance. A missing or mismatched partner
