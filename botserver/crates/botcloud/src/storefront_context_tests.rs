@@ -869,6 +869,15 @@ fn storefront_routes_are_mounted_public_and_loaded_by_signup_ui() {
     assert!(signup_html.contains("id=\"signup-storefront\""));
     assert!(signup_html.contains("id=\"signup-seller\""));
 
+    let signup_api = std::fs::read_to_string(crate_root.join("src/api/signup.rs"))
+        .expect("signup.rs");
+    assert!(signup_api.contains("selection_from_headers_for_signup"));
+    assert!(signup_api.contains("storefront_selection_id"));
+    let allocation = std::fs::read_to_string(crate_root.join("src/resume/allocation.rs"))
+        .expect("allocation.rs");
+    assert!(allocation.contains("revalidate_stored_selection"));
+    assert!(allocation.contains("consume_selection"));
+
     for page in ["dashboard.html", "plans.html", "offers.html", "store.html", "checkout.html"] {
         let html = std::fs::read_to_string(
             crate_root.join("../../../botui/ui/cloud").join(page),

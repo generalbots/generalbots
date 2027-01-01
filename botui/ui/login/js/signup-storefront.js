@@ -40,7 +40,12 @@
     var cents = Number(offer && offer.price_cents);
     if (!isFinite(cents) || cents < 0) cents = 0;
     var currency = String((offer && offer.currency) || "").trim().toUpperCase();
-    var amount = (cents / 100).toFixed(2);
+    var digits;
+    if (/^(BIF|CLP|DJF|GNF|ISK|JPY|KMF|KRW|PYG|RWF|UGX|UYI|VND|VUV|XAF|XOF|XPF)$/.test(currency)) digits = 0;
+    else if (/^(BHD|IQD|JOD|KWD|LYD|OMR|TND)$/.test(currency)) digits = 3;
+    else if (/^(AED|ARS|AUD|BGN|BRL|CAD|CHF|CNY|COP|CZK|DKK|EGP|EUR|GBP|HKD|HUF|IDR|ILS|INR|KES|MXN|MYR|NGN|NOK|NZD|PEN|PHP|PKR|PLN|QAR|RON|SAR|SEK|SGD|THB|TRY|TWD|USD|ZAR)$/.test(currency)) digits = 2;
+    if (digits === undefined) return "—";
+    var amount = (cents / Math.pow(10, digits)).toFixed(digits);
     var period = String((offer && offer.billing_period) || "monthly");
     return (currency ? currency + " " : "") + amount + "/" + period;
   }
@@ -293,7 +298,7 @@
       }
     }
 
-    function loadOffers(providerHandle, requestedOffer) {
+    function loadOffers(providerHandle, requestedOffer, notice) {
       var provider = providerByHandle(providerHandle);
       var url = buildOffersUrl(providerHandle, requestedOffer, state.locale);
       if (!provider || !url) return Promise.resolve(null);
@@ -307,9 +312,17 @@
           return null;
         }
         renderOffers(provider, data.offers || [], requestedOffer);
+        if (notice) setStatus(notice, true);
         return data;
       }, function (error) {
         if (requestId !== state.requestId) return null;
+        // #4227 — an unknown, paused or retired offer must keep the chosen
+        // seller and load that seller's current offers so the visitor can
+        // choose another offer. Never fall back to a different seller.
+        if (requestedOffer && error && (error.code === "offer_unavailable" || error.code === "offer_revision_stale")) {
+          var message = String(error.message || "That offer is not available from this seller. Choose another offer.");
+          return loadOffers(providerHandle, null, message);
+        }
         clearChildren(doc, offerBox);
         rememberSelection(null);
         setStatus(String(error && error.message ? error.message : "The storefront is unavailable."), true);

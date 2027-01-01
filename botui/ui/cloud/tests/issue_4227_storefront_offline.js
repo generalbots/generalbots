@@ -164,6 +164,8 @@ function tick() {
 async function main() {
   // Pure helpers.
   assert.strictEqual(Signup.formatPrice({ price_cents: 399, currency: "usd", billing_period: "monthly" }), "USD 3.99/monthly");
+  assert.strictEqual(Signup.formatPrice({ price_cents: 399, currency: "jpy", billing_period: "monthly" }), "JPY 399/monthly");
+  assert.strictEqual(Signup.formatPrice({ price_cents: 399, currency: "KWD", billing_period: "monthly" }), "KWD 0.399/monthly");
   assert.strictEqual(Signup.buildOffersUrl("Alpha-Host", "standard-monthly", "pt-BR"),
     "/api/cloud/storefront/offers?provider=alpha-host&locale=pt-br&offer=standard-monthly");
   const query = Signup.selectionQuery("?template=sales/crm.gbai&provider=old&offer=old&locale=en", {
@@ -185,6 +187,14 @@ async function main() {
   const signupHtml = read("botui/ui/login/signup.html");
   const signupReview = read("botui/ui/login/js/signup-review.js");
   const cloudAuth = read("botui/ui/login/js/cloud-auth.js");
+  const signupApi = read("botserver/crates/botcloud/src/api/signup.rs");
+  const allocation = read("botserver/crates/botcloud/src/resume/allocation.rs");
+  const storefrontContext = read("botserver/crates/botcloud/src/storefront_context.rs");
+  assert.ok(storefrontContext.indexOf("pub fn revalidate_stored_selection") !== -1, "stored selection can be revalidated at allocation");
+  assert.ok(signupApi.indexOf("selection_from_headers_for_signup") !== -1, "signup validates the browser-bound seller and offer selection");
+  assert.ok(signupApi.indexOf("storefront_selection_id") !== -1, "signup attempt stores the validated selection id");
+  assert.ok(allocation.indexOf("revalidate_stored_selection") !== -1, "deferred allocation rechecks the selection before creating the customer relationship");
+  assert.ok(allocation.indexOf("consume_selection") !== -1, "deferred allocation consumes the selection once");
   for (const route of [
     "/api/cloud/storefront/providers",
     "/api/cloud/storefront/offers",
@@ -273,6 +283,14 @@ async function main() {
   assert.strictEqual(staleWin.GB_SIGNUP_SELECTION, null, "unavailable offer cannot be submitted");
   assert.ok(staleDoc.getElementById("signup-storefront-status").className.indexOf("is-error") !== -1);
   assert.ok(fetchStale.calls.every((call) => call.url.indexOf("provider=beta") === -1), "no silent seller switch");
+  const staleOffers = staleDoc.getElementById("signup-storefront-offers").children[0].children.filter((el) => el.tagName === "INPUT");
+  assert.strictEqual(staleOffers.length, 1, "the chosen seller's remaining offers stay selectable");
+  assert.ok(staleOffers[0].value === "standard-monthly", "a retired pinned offer falls back to the same seller's current offers");
+  staleOffers[0].checked = true;
+  staleOffers[0].dispatch("change");
+  await tick(); await tick();
+  assert.strictEqual(staleWin.GB_SIGNUP_SELECTION.provider, "alpha");
+  assert.strictEqual(staleWin.GB_SIGNUP_SELECTION.offer, "standard-monthly");
 
   // Unknown partner seller: never silently chooses another public seller.
   const missingDoc = makeDocument();

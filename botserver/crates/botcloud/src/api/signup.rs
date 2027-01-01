@@ -93,6 +93,15 @@ async fn handle_signup_create(
         .pool()
         .get()
         .map_err(|e| safe_internal("signup pool", format!("DB pool: {e}")))?;
+    let storefront_selection = crate::domains::storefront_context::selection_from_headers_for_signup(
+        &mut conn,
+        &service,
+        &headers,
+        body.provider.as_deref(),
+        body.offer.as_deref(),
+        now,
+    )
+    .map_err(crate::domains::storefront_context::error_response)?;
     let active_existing = load_attempt_by_email(&mut conn, &email)
         .map_err(|e| safe_internal("signup existing lookup", e))?
         .is_some_and(|row| {
@@ -157,8 +166,14 @@ async fn handle_signup_create(
     }
     let template = normalize_template(body.template.as_deref())
         .map_err(|code| bad_request(code, "The selected template path is invalid."))?;
-    let provider = normalize_choice_label(body.provider.as_deref());
-    let offer = normalize_choice_label(body.offer.as_deref());
+    let provider = storefront_selection
+        .as_ref()
+        .map(|selection| selection.provider_handle.clone())
+        .or_else(|| normalize_choice_label(body.provider.as_deref()));
+    let offer = storefront_selection
+        .as_ref()
+        .and_then(|selection| selection.offer_handle.clone())
+        .or_else(|| normalize_choice_label(body.offer.as_deref()));
     let provider_slug = normalize_choice_label(body.provider_slug.as_deref())
         .or_else(|| provider.clone());
     let bot_slug = normalize_address_label(&bot_name)
@@ -184,7 +199,7 @@ async fn handle_signup_create(
         &fingerprint,
     );
     let resume_token = new_resume_token();
-    let request_summary = json!({
+    let mut request_summary = json!({
         "plan": &chosen_plan,
         "provider": &provider,
         "offer": &offer,
@@ -196,6 +211,14 @@ async fn handle_signup_create(
         "quote_only": chosen_plan == "private-cloud",
         "submitted_at": now.to_rfc3339(),
     });
+    if let Some(selection) = storefront_selection.as_ref() {
+        if let Some(object) = request_summary.as_object_mut() {
+            object.insert(
+                "storefront_selection_id".to_string(),
+                json!(selection.id),
+            );
+        }
+    }
     let input = CreateAttemptInput {
         idempotency_key,
         resume_token_hash: hash_resume_token(&resume_token),

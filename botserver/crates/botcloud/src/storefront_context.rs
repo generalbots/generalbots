@@ -1909,6 +1909,57 @@ pub fn recheck_selection_for_signup(
     Ok(())
 }
 
+/// Revalidates a stored selection by its server-side id before deferred
+/// allocation creates a customer relationship or invoice. The original
+/// selection cookie and browser-flow binding were already verified at signup
+/// creation; expiry, revocation, offer revision and seller/offer agreement are
+/// checked again here because allocation happens after email verification.
+pub fn revalidate_stored_selection(
+    conn: &mut PgConnection,
+    selection_id: Uuid,
+    expected_provider: Option<&str>,
+    expected_offer: Option<&str>,
+    now: DateTime<Utc>,
+) -> Result<ValidatedSelection, StorefrontContextError> {
+    let row = load_selection_row(conn, selection_id)?.ok_or_else(|| {
+        err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection was not found. Start again from the seller link.",
+        )
+    })?;
+    if row.installation_id != local_installation_id() {
+        return Err(err(
+            StorefrontErrorCode::InvalidContext,
+            "The storefront selection is not valid for this installation.",
+        ));
+    }
+    if row.status != "active" {
+        return Err(match row.status.as_str() {
+            "consumed" => err(
+                StorefrontErrorCode::ExpiredContext,
+                "This selection was already used. Choose the seller and offer again.",
+            ),
+            _ => err(
+                StorefrontErrorCode::InvalidContext,
+                "This selection was replaced by a newer choice.",
+            ),
+        });
+    }
+    if row.expires_at <= now {
+        return Err(err(
+            StorefrontErrorCode::ExpiredContext,
+            "The storefront selection expired. Choose the seller and offer again.",
+        )
+        .with_provider(row.provider_handle.clone())
+        .with_offer(row.offer_handle.as_deref())
+        .review());
+    }
+    let catalog = load_storefront_catalog(conn, row.installation_id)?;
+    let selection = revalidate_selection_against_catalog(&row, &catalog)?;
+    recheck_selection_for_signup(&selection, expected_provider, expected_offer)?;
+    Ok(selection)
+}
+
 /// Reads the HttpOnly selection + flow cookies from a signup request, validates
 /// and re-resolves the seller/offer, then rechecks any explicit form fields.
 /// Returns `Ok(None)` when the request did not carry a selection. Wiring this

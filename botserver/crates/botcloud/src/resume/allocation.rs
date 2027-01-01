@@ -162,6 +162,29 @@ fn allocate_inner(
     ) {
         return Err("signup attempt is not allocating".to_string());
     }
+    let storefront_selection_id = attempt
+        .request_summary
+        .get("storefront_selection_id")
+        .and_then(|value| value.as_str())
+        .and_then(|value| Uuid::parse_str(value).ok());
+    if let Some(selection_id) = storefront_selection_id {
+        let expected_provider = attempt
+            .request_summary
+            .get("provider")
+            .and_then(|value| value.as_str());
+        let expected_offer = attempt
+            .request_summary
+            .get("offer")
+            .and_then(|value| value.as_str());
+        crate::domains::storefront_context::revalidate_stored_selection(
+            conn,
+            selection_id,
+            expected_provider,
+            expected_offer,
+            now,
+        )
+        .map_err(|error| format!("storefront_selection: {}", error.code.as_str()))?;
+    }
 
     let tenant_id = match attempt.tenant_id {
         Some(id) => id,
@@ -280,6 +303,10 @@ fn allocate_inner(
     };
     update_attempt_owner_ids(conn, attempt_id, &ids, now)?;
     ensure_stages_for_attempt(conn, &attempt, now)?;
+    if let Some(selection_id) = storefront_selection_id {
+        crate::domains::storefront_context::consume_selection(conn, selection_id, now)
+            .map_err(|error| format!("storefront_selection_consume: {}", error.code.as_str()))?;
+    }
     load_attempt_by_id(conn, attempt_id)?
         .ok_or_else(|| "signup attempt disappeared after allocation".to_string())
 }
