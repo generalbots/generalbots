@@ -1,5 +1,6 @@
 use super::*;
 use botsecurity::error_sanitizer::{log_and_sanitize_str, SafeErrorResponse};
+use diesel::Connection as _;
 
 /// #2753 — sanitised envelope body with the concrete status beside it.
 type SafeError = (StatusCode, Json<SafeErrorResponse>);
@@ -106,8 +107,21 @@ pub(crate) async fn checkout_success(
         (invoice, authenticated_branch, authenticated_org, mapped_customer)
     };
 
-    let quote = verified_quote(&session, session_id, &invoice, authenticated_branch,
-        authenticated_org, mapped_customer.as_deref())?;
+    let quote = {
+        let mut quote_conn = service
+            .pool()
+            .get()
+            .map_err(|e| db_error("quote binding pool", e))?;
+        verified_quote_with_conn(
+            &mut quote_conn,
+            &session,
+            session_id,
+            &invoice,
+            authenticated_branch,
+            authenticated_org,
+            mapped_customer.as_deref(),
+        )?
+    };
     let quote_activation = if let Some(quote) = quote.as_ref() {
         match (service.pool().get(), session.metadata.as_ref()) {
             (Ok(mut conn), Some(metadata)) if metadata.contains_key("quote_id") => {
@@ -303,6 +317,70 @@ pub(crate) fn verified_quote(
     authenticated_org: Uuid,
     mapped_customer: Option<&str>,
 ) -> Result<Option<botbilling::commerce::QuoteSnapshot>, SafeError> {
+    verified_quote_inner(
+        None,
+        session,
+        session_id,
+        invoice,
+        authenticated_branch,
+        authenticated_org,
+        mapped_customer,
+    )
+}
+
+/// Durable variant used by browser checkout return with an existing pooled
+/// connection: quote history and order binding are read from PostgreSQL when
+/// the process cache was cleared by a restart.
+pub(crate) fn verified_quote_with_conn(
+    conn: &mut diesel::PgConnection,
+    session: &botbilling::stripe_integration::StripeCheckoutSession,
+    session_id: &str,
+    invoice: &botbilling::api_models::BillingInvoice,
+    authenticated_branch: Uuid,
+    authenticated_org: Uuid,
+    mapped_customer: Option<&str>,
+) -> Result<Option<botbilling::commerce::QuoteSnapshot>, SafeError> {
+    verified_quote_inner(
+        Some(conn),
+        session,
+        session_id,
+        invoice,
+        authenticated_branch,
+        authenticated_org,
+        mapped_customer,
+    )
+}
+
+fn hydrate_quote_binding(
+    conn: &mut diesel::PgConnection,
+    quote_id: Uuid,
+    order_id: Uuid,
+) -> Result<(), String> {
+    let revisions =
+        crate::quote_service::load_quote_history(conn, quote_id).map_err(|e| e.to_string())?;
+    let order =
+        crate::quote_service::load_order(conn, order_id).map_err(|e| e.to_string())?;
+    let mut quotes = crate::quote_service::global_quote_service()
+        .lock()
+        .map_err(|_| "quote service lock poisoned".to_string())?;
+    for revision in revisions {
+        quotes.restore_quote(revision);
+    }
+    if let Some(order) = order {
+        quotes.restore_order(order);
+    }
+    Ok(())
+}
+
+fn verified_quote_inner(
+    mut conn: Option<&mut diesel::PgConnection>,
+    session: &botbilling::stripe_integration::StripeCheckoutSession,
+    session_id: &str,
+    invoice: &botbilling::api_models::BillingInvoice,
+    authenticated_branch: Uuid,
+    authenticated_org: Uuid,
+    mapped_customer: Option<&str>,
+) -> Result<Option<botbilling::commerce::QuoteSnapshot>, SafeError> {
     let invoice_id = invoice.id;
     fn forbidden() -> SafeError {
         error(
@@ -324,12 +402,32 @@ pub(crate) fn verified_quote(
             .ok_or_else(forbidden)?;
         let quote_revision = metadata.get("quote_revision").and_then(|v| v.parse::<u32>().ok())
             .ok_or_else(forbidden)?;
+        let order_id = metadata.get("order_id").and_then(|v| Uuid::parse_str(v).ok())
+            .ok_or_else(forbidden)?;
+        let in_memory = {
+            let quotes = crate::quote_service::global_quote_service().lock()
+                .map_err(|_| db_error("quote service", "lock poisoned"))?;
+            quotes.get_quote_revision(quote_id, quote_revision).cloned()
+                .zip(quotes.get_order(order_id).cloned())
+        };
+        if in_memory.is_none() {
+            // Read the durable authority on a cache miss (process restart).
+            if let Some(conn) = conn.as_deref_mut() {
+                hydrate_quote_binding(conn, quote_id, order_id)
+                    .map_err(|e| db_error("quote binding", e))?;
+            } else if let Ok(url) = std::env::var("DATABASE_URL") {
+                // Webhook callers keep the legacy signature; establish a
+                // one-shot connection only on miss so durable orders still bind.
+                if let Ok(mut env_conn) = diesel::PgConnection::establish(&url) {
+                    hydrate_quote_binding(&mut env_conn, quote_id, order_id)
+                        .map_err(|e| db_error("quote binding", e))?;
+                }
+            }
+        }
         let (quote, order) = {
             let quotes = crate::quote_service::global_quote_service().lock()
                 .map_err(|_| db_error("quote service", "lock poisoned"))?;
             let quote = quotes.get_quote_revision(quote_id, quote_revision).cloned()
-                .ok_or_else(forbidden)?;
-            let order_id = metadata.get("order_id").and_then(|v| Uuid::parse_str(v).ok())
                 .ok_or_else(forbidden)?;
             let order = quotes.get_order(order_id).cloned().ok_or_else(forbidden)?;
             (quote, order)

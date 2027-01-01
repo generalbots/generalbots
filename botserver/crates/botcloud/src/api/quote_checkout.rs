@@ -9,6 +9,7 @@ use crate::quote_service::{
 use crate::settlement::global_settlement_registry;
 use botbilling::commerce::{currency_exponent, from_minor_units, normalize_currency};
 use chrono::{Duration, Utc};
+use diesel::Connection as _;
 use std::collections::HashMap;
 
 #[derive(Debug, Deserialize, Default)]
@@ -76,10 +77,34 @@ pub(crate) async fn handle_quote_checkout(
         .lock()
         .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "checkout lock unavailable"))?;
 
+    // Durable quote/order authority: a restarted server rehydrates the full
+    // revision history and any order already bound to this idempotency key
+    // before deciding whether this request is new or a retry.
+    let (revisions, idempotency_order) = (
+        crate::quote_service::load_quote_history(&mut conn, quote_id).map_err(|error| {
+            refusal(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("quote lookup: {error}"),
+            )
+        })?,
+        crate::quote_service::load_order_by_idempotency_key(&mut conn, idempotency_key.trim())
+            .map_err(|error| {
+                refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("order lookup: {error}"),
+                )
+            })?,
+    );
     let snapshot = {
-        let quotes = global_quote_service()
-            .lock()
-            .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable"))?;
+        let mut quotes = global_quote_service().lock().map_err(|_| {
+            refusal(StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable")
+        })?;
+        for revision in revisions {
+            quotes.restore_quote(revision);
+        }
+        if let Some(order) = idempotency_order {
+            quotes.restore_order(order);
+        }
         quotes
             .get_quote(quote_id)
             .cloned()
@@ -124,14 +149,15 @@ pub(crate) async fn handle_quote_checkout(
         (profile, price)
     };
 
+    let quote_revision = opaque
+        .quote_revision
+        .unwrap_or(snapshot.quote_revision);
     let confirmation = {
         let mut quotes = global_quote_service()
             .lock()
             .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable"))?;
-        let quote_revision = opaque
-            .quote_revision
-            .unwrap_or(snapshot.quote_revision);
-        quotes
+        let mut staged = quotes.clone();
+        let confirmation = staged
             .confirm_quote(ConfirmQuoteRequest {
                 quote_id,
                 quote_revision,
@@ -150,7 +176,24 @@ pub(crate) async fn handle_quote_checkout(
                     StatusCode::CONFLICT,
                     &format!("checkout refused: {error:?}"),
                 )
-            })?
+            })?;
+        if !confirmation.existing {
+            // Accepted quote revision + draft order commit atomically; memory
+            // only adopts the transition after PostgreSQL commits.
+            conn.transaction::<(), diesel::result::Error, _>(|conn| {
+                crate::quote_service::persist_quote_revision(conn, &confirmation.quote)?;
+                crate::quote_service::persist_order(conn, &confirmation.order)?;
+                botbilling::plans::persist_quote_snapshot(conn, &confirmation.quote)
+            })
+            .map_err(|error| {
+                refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("quote persistence: {error}"),
+                )
+            })?;
+        }
+        *quotes = staged;
+        confirmation
     };
     if confirmation.existing && confirmation.order.invoice_id.is_some() {
         let existing_quote = confirmation.quote;
@@ -261,7 +304,8 @@ pub(crate) async fn handle_quote_checkout(
         let mut quotes = global_quote_service()
             .lock()
             .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable"))?;
-        quotes
+        let mut staged = quotes.clone();
+        let updated = staged
             .attach_invoice(InvoiceAttach {
                 order_id: order.order_id,
                 invoice_id,
@@ -279,7 +323,15 @@ pub(crate) async fn handle_quote_checkout(
                     StatusCode::CONFLICT,
                     &format!("invoice binding refused: {error:?}"),
                 )
-            })?
+            })?;
+        crate::quote_service::persist_order(&mut conn, &updated).map_err(|error| {
+            refusal(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("order persistence: {error}"),
+            )
+        })?;
+        *quotes = staged;
+        updated
     };
     if let Err(error) = crate::integration::record_quote(&mut conn, &quote, Some(&order)) {
         tracing::warn!("Commercial order projection deferred: {error}");
@@ -358,11 +410,16 @@ pub(crate) async fn handle_quote_checkout(
             })
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Stripe session: {e}")))?;
+        let mut persist_conn = service
+            .pool()
+            .get()
+            .map_err(|error| refusal(StatusCode::INTERNAL_SERVER_ERROR, &format!("DB: {error}")))?;
         order = {
             let mut quotes = global_quote_service()
                 .lock()
                 .map_err(|_| refusal(StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable"))?;
-            quotes
+            let mut staged = quotes.clone();
+            let updated = staged
                 .bind_payment_session(
                     order.order_id,
                     quote.seller_branch_id,
@@ -375,7 +432,15 @@ pub(crate) async fn handle_quote_checkout(
                         StatusCode::CONFLICT,
                         &format!("payment session binding refused: {error:?}"),
                     )
-                })?
+                })?;
+            crate::quote_service::persist_order(&mut persist_conn, &updated).map_err(|error| {
+                refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    &format!("order persistence: {error}"),
+                )
+            })?;
+            *quotes = staged;
+            updated
         };
         checkout_url = session.url;
         session_id = Some(session.id);

@@ -137,7 +137,11 @@ pub(crate) fn activate_with_partner(
     if !matches_invoice(session, invoice, quote) {
         return Err("unconfirmed checkout".into());
     }
-    db.transaction(|db| {
+    let outcome = db.transaction::<
+        (usize, Option<uuid::Uuid>),
+        Box<dyn std::error::Error + Send + Sync>,
+        _,
+    >(|db| {
         if settle(db, invoice, now)? == 0 {
             return Ok((0, None));
         }
@@ -203,9 +207,23 @@ pub(crate) fn activate_with_partner(
                 Some(invoice.id),
                 Some(session.id.as_str()),
             )?;
+            crate::quote_service::persist_order_paid(
+                db,
+                q.quote_id,
+                invoice.id,
+                session.id.as_str(),
+            )?;
         }
         Ok((1, Some(local_subscription_id)))
-    })
+    })?;
+    if outcome.0 > 0 {
+        if let Some(q) = quote {
+            if let Ok(mut quotes) = crate::quote_service::global_quote_service().lock() {
+                quotes.mark_order_paid(q.quote_id, invoice.id, session.id.as_str());
+            }
+        }
+    }
+    Ok(outcome)
 }
 
 #[cfg(test)]

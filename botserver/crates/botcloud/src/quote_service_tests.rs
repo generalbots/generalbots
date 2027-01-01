@@ -459,6 +459,7 @@ fn quote_trial_collects_only_setup_and_schedules_recurring_price() -> Result<(),
         CREATE TEMP TABLE billing_invoices (LIKE public.billing_invoices INCLUDING ALL);
         CREATE TEMP TABLE billing_recurring (LIKE public.billing_recurring INCLUDING ALL);
         CREATE TEMP TABLE billing_subscription_quote_evidence (LIKE public.billing_subscription_quote_evidence INCLUDING ALL);
+        CREATE TEMP TABLE cloud_orders (LIKE public.cloud_orders INCLUDING ALL);
         INSERT INTO billing_invoices
         (org_id,branch_id,bot_id,invoice_number,customer_name,issue_date,due_date,total,amount_due,amount_paid,currency,status)
         VALUES (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'trial','Synthetic',CURRENT_DATE,CURRENT_DATE,4.99,1,0,'USD','draft')")?;
@@ -496,4 +497,149 @@ fn quote_setup_charge_is_separate_from_renewal_with_or_without_trial() {
         let no_setup = quote("3.99", "shared", days, 399);
         assert_eq!(initial_charge_for_quote(&no_setup).expect("no setup"), None);
     }
+}
+
+#[test]
+fn durable_restore_keeps_highest_revision_and_final_order_state() {
+    let mut source = QuoteService::new();
+    let old = source
+        .create_quote(quote("3.99", "shared", 0, 399))
+        .expect("old quote");
+    let mut next = quote("4.99", "shared", 0, 499);
+    next.quote_id = old.quote_id;
+    let updated = source
+        .supersede_uncommitted(old.quote_id, next)
+        .expect("superseded");
+    let accepted = source
+        .confirm_quote(paid_request(&updated, "durable-key", &profile(), &processor_price()))
+        .expect("accepted");
+    let superseded = source
+        .get_quote_revision(old.quote_id, 1)
+        .cloned()
+        .expect("superseded revision");
+    let paid = OrderIntent {
+        status: OrderStatus::Paid,
+        ..accepted.order.clone()
+    };
+
+    let mut restarted = QuoteService::new();
+    restarted.restore_quote(accepted.quote.clone());
+    restarted.restore_quote(superseded);
+    restarted.restore_order(paid.clone());
+    restarted.restore_order(accepted.order.clone());
+    assert_eq!(
+        restarted.get_quote(old.quote_id).map(|q| q.quote_revision),
+        Some(updated.quote_revision)
+    );
+    assert_eq!(
+        restarted.get_quote_revision(old.quote_id, 1).map(|q| q.status),
+        Some(QuoteStatus::Superseded)
+    );
+    assert_eq!(restarted.get_order(paid.order_id), Some(&paid));
+    let retry = restarted
+        .confirm_quote(paid_request(&updated, "durable-key", &profile(), &processor_price()))
+        .expect("idempotent retry after restart");
+    assert!(retry.existing);
+    assert_eq!(retry.order.order_id, paid.order_id);
+}
+
+#[test]
+#[ignore = "requires CLOUD_TEST_DATABASE_URL pointing to migrated PostgreSQL"]
+fn durable_quote_and_order_authority_survives_restart() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    use diesel::{connection::SimpleConnection, prelude::*};
+
+    let mut db = PgConnection::establish(&std::env::var("CLOUD_TEST_DATABASE_URL")?)?;
+    db.batch_execute(
+        "SET search_path TO pg_temp;
+         CREATE TEMP TABLE cloud_quote_revisions
+            (LIKE public.cloud_quote_revisions INCLUDING ALL);
+         CREATE TEMP TABLE cloud_orders
+            (LIKE public.cloud_orders INCLUDING ALL);",
+    )?;
+
+    let mut service = QuoteService::new();
+    let q = service
+        .create_quote(quote("3.99", "shared", 0, 399))
+        .expect("quote");
+    persist_quote_revision(&mut db, &q)?;
+    assert_eq!(load_quote_history(&mut db, q.quote_id)?, vec![q.clone()]);
+    assert_eq!(load_quote_revision(&mut db, q.quote_id, 1)?, Some(q.clone()));
+
+    let first = service
+        .confirm_quote(paid_request(&q, "db-idem-1", &profile(), &processor_price()))
+        .expect("confirmation");
+    persist_confirmation(&mut db, &first.quote, &first.order)?;
+    assert_eq!(load_quote_revision(&mut db, q.quote_id, 1)?, Some(first.quote.clone()));
+
+    // Simulate a fresh process: no in-memory quote/order state.
+    let mut restarted = QuoteService::new();
+    let revisions = load_quote_history(&mut db, q.quote_id)?;
+    assert_eq!(revisions.last().map(|q| q.status), Some(QuoteStatus::Accepted));
+    let stored_order = load_order_by_idempotency_key(&mut db, "db-idem-1")?
+        .ok_or("order missing after reload")?;
+    assert_eq!(stored_order.order_id, first.order.order_id);
+    for revision in revisions {
+        restarted.restore_quote(revision);
+    }
+    restarted.restore_order(stored_order);
+    let retry = restarted
+        .confirm_quote(paid_request(&q, "db-idem-1", &profile(), &processor_price()))
+        .expect("durable retry");
+    assert!(retry.existing);
+    assert_eq!(retry.order.order_id, first.order.order_id);
+
+    // Accepted revision remains immutable even if an older caller re-persists it.
+    let mut tampered = first.quote.clone();
+    tampered.status = QuoteStatus::Accepted;
+    tampered.idempotency_key = Some("other".into());
+    persist_quote_revision(&mut db, &tampered)?;
+    assert_eq!(
+        load_quote_revision(&mut db, q.quote_id, 1)?.and_then(|q| q.idempotency_key),
+        Some("db-idem-1".to_string())
+    );
+
+    // Invoice and processor session bindings update the durable order, and
+    // verified settlement marks it paid without allowing later downgrade.
+    let invoice_id = Uuid::new_v4();
+    let bound = restarted
+        .attach_invoice(InvoiceAttach {
+            order_id: first.order.order_id,
+            invoice_id,
+            issuer_branch_id: seller(),
+            customer_branch_id: account(),
+            customer_org_id: Uuid::from_bytes([10; 16]),
+            offer_id: first.order.offer_id,
+            offer_revision: first.order.offer_revision,
+            currency: &first.quote.currency,
+            total_minor: first.order.total_minor,
+            amount_due_minor: first.order.due_now_minor,
+        })
+        .expect("invoice bound");
+    persist_order(&mut db, &bound)?;
+    let with_session = restarted
+        .bind_payment_session(
+            first.order.order_id,
+            seller(),
+            "acct_a",
+            SettlementEnvironment::Test,
+            "cs_durable",
+        )
+        .expect("session bound");
+    persist_order(&mut db, &with_session)?;
+    assert_eq!(
+        load_order(&mut db, first.order.order_id)?.map(|o| o.processor_session_id),
+        Some(Some("cs_durable".to_string()))
+    );
+    assert_eq!(
+        persist_order_paid(&mut db, q.quote_id, invoice_id, "cs_durable")?,
+        1
+    );
+    let paid = load_order(&mut db, first.order.order_id)?.ok_or("paid order missing")?;
+    assert_eq!(paid.status, OrderStatus::Paid);
+    persist_order(&mut db, &with_session)?;
+    assert_eq!(
+        load_order(&mut db, first.order.order_id)?.map(|o| o.status),
+        Some(OrderStatus::Paid)
+    );
+    Ok(())
 }

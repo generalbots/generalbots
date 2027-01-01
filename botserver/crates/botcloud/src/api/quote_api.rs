@@ -11,6 +11,7 @@ use botbilling::commerce::{
     TaxStatus,
 };
 use chrono::{Duration, Utc};
+use diesel::Connection as _;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct QuoteAddonBody {
@@ -200,9 +201,14 @@ pub(crate) async fn create_quote(
         now,
     })
     .map_err(|error| (StatusCode::BAD_REQUEST, format!("quote rejected: {error:?}")))?;
-    // Durable PostgreSQL quote snapshot: the Standard upgrade handler loads
-    // this row by quote_id and never trusts browser-provided prices/expiry.
-    botbilling::plans::persist_quote_snapshot(&mut conn, &quote).map_err(|error| {
+    // Durable PostgreSQL quote authority: the Standard upgrade handler and
+    // quote/order checkout read these rows by quote_id/revision after restart
+    // and never trust browser-provided prices/expiry.
+    conn.transaction::<(), diesel::result::Error, _>(|conn| {
+        botbilling::plans::persist_quote_snapshot(conn, &quote)?;
+        crate::quote_service::persist_quote_revision(conn, &quote)
+    })
+    .map_err(|error| {
         tracing::error!("Failed to persist durable quote snapshot: {error}");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -252,15 +258,33 @@ pub(crate) async fn get_quote(
     };
     let quote = match quote {
         Some(quote) => quote,
-        None => botbilling::plans::load_quote_snapshot(&mut conn, quote_id)
-            .map_err(|error| {
-                tracing::error!("Failed to load durable quote snapshot: {error}");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "quote could not be loaded".to_string(),
-                )
-            })?
-            .ok_or_else(|| (StatusCode::NOT_FOUND, "quote not found".to_string()))?,
+        None => {
+            // Accepted quotes survive restart: reload every durable revision
+            // (with legacy #4235 snapshot fallback) and hydrate the service.
+            let revisions = crate::quote_service::load_quote_history(&mut conn, quote_id)
+                .map_err(|error| {
+                    tracing::error!("Failed to load durable quote snapshot: {error}");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "quote could not be loaded".to_string(),
+                    )
+                })?;
+            if revisions.is_empty() {
+                return Err((StatusCode::NOT_FOUND, "quote not found".to_string()));
+            }
+            let latest = revisions
+                .iter()
+                .max_by_key(|quote| quote.quote_revision)
+                .cloned()
+                .ok_or_else(|| (StatusCode::NOT_FOUND, "quote not found".to_string()))?;
+            let mut service = global_quote_service().lock().map_err(|_| {
+                (StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable".to_string())
+            })?;
+            for revision in revisions {
+                service.restore_quote(revision);
+            }
+            latest
+        }
     };
     if quote.customer_account_branch_id != account_branch {
         return Err((StatusCode::FORBIDDEN, "quote belongs to another account".to_string()));
