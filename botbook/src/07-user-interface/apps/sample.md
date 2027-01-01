@@ -19,9 +19,9 @@ To try a single overlay, replace `all` with a name from preview. Run
 reuses the sample bot. A skipped module needs attention even if other modules
 finished successfully.
 
-On a clean branch, the current common package registers 290 records across
-34 modules. All ten overlays bring the total to 300. Disabling the documents
-overlay leaves 299, including the shared Office records. These counts track
+On a clean branch, the current common package registers 287 records across
+35 modules. All ten overlays bring the total to 297. Disabling the documents
+overlay leaves 296, including the shared Office records. These counts track
 registered records, so check the apps separately to confirm what members
 can see. Translation samples leave the account spending ledger untouched.
 
