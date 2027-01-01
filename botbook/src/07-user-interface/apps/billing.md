@@ -49,6 +49,11 @@ review. These actions are scoped to the current seller branch and record an
 audit entry. A reconciliation retry writes an idempotent ledger posting. It
 does not charge a payment method.
 
+After changing the date range or currency, choose **Check reconciliation**.
+The new filter clears the selected event and any unsaved review fields.
+Select an event from the refreshed queue and verify its ID before entering
+a correction. Two payments can have the same amount and currency.
+
 ## Cloud checkout and settlement
 
 A Cloud checkout review shows the seller, legal issuer, offer revision,
