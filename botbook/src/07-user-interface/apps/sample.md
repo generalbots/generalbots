@@ -53,7 +53,7 @@ Calendar and Meet) use the same branch-scoped rules:
 
 | App | Layer | Deterministic data and boundaries |
 | --- | --- | --- |
-| **Chat** | Client fixture | Chat is user conversation: no seeded messages or sessions. The sample bot prompt is seeded in the sample bot's `.gbot/PROMPT.md`; each identity's history and ownership stay server-scoped. |
+| **Chat** | Client fixture | The common pack stays `PackLayer::ClientFixture` (no real-tenant conversation rows). The sample branch boot seed adds two deterministic localized conversations for the sample user — one with the `sample-chat-notes.txt` attachment reference and its Drive object/owner marker — and configures the sample bot's gated no-paid-LLM fixture provider and localized suggestion/tool chips (`botsampledata/src/db/seed_chat.rs`, `botserver/src/llm/sample_chat_fixture.rs`). The sample bot prompt and skills stay in `.gbot/`; identity history and ownership remain server-scoped. |
 | **Drive** | Common pack (`office`) | Four file rows, one share and one starred path per branch, deterministic UUIDv5 from `gb-sample:{branch}:office:{key}`. File bytes remain in the user's OtterIO bucket. |
 | **Goals** | Common pack (`goals`) | One objective and one key result per branch; the sample tenant also carries the clothing-retailer launch pack with check-ins, comments and links. |
 | **Mail** | Blocked (outbound) + read-only sample mailbox | No sample row sends or queues mail. The sample tenant's local mailbox fixture seeds deterministic messages, folders, labels, draft, rule and signature per sample user; local composition reports that no external message was sent. |

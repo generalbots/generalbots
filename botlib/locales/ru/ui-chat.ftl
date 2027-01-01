@@ -163,6 +163,11 @@ chat-tool-result-ready = Результат использования инст�
 # semantic i18n key (#2542)
 chat-no-suggestions-available = Никаких предложений не поступило
 
+# #4734 — deterministic sample chat fixture suggestions (no external model)
+chat-fixture-suggestion-notes = Сократите примерные заметки
+chat-fixture-suggestion-tool = Запустите инструмент примерного рабочего пространства
+chat-fixture-tool-description = Проверьте, что детерминированный инструмент примерного рабочего пространства отвечает локально без внешней модели.
+
 # semantic i18n key (#2542)
 chat-start-conversation = Начать разговор
 

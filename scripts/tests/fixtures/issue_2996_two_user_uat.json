@@ -97,18 +97,25 @@
         "botui/ui/suite/chat/chat-suggestions.js",
         "botui/ui/suite/chat/chat-session.js",
         "botui/ui/suite/chat/chat-websocket_b.js",
-        "botui/ui/suite/chat/projector-inline-state.js"
+        "botui/ui/suite/chat/projector-inline-state.js",
+        "botserver/crates/botsampledata/src/db/seed_chat.rs",
+        "botserver/src/llm/sample_chat_fixture.rs"
       ],
       "fixture_tokens": [
         "sample.gbot/PROMPT.md",
         "SAMPLE_PROMPT_MD",
-        "PROMPT.md"
+        "PROMPT.md",
+        "chat-fixture",
+        "sample_fixture_tool"
       ],
       "offline_tests": [
         "botui/ui/suite/tests/issue_4344_chat_ws_legacy_account_offline.js",
         "botui/ui/suite/tests/issue_4554_chat_workshop_browser_plugin_offline.js",
         "botui/ui/suite/tests/issue_4620_mail_followup_handoff_offline.js",
-        "botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js"
+        "botui/ui/suite/tests/issue_4634_taskbar_mail_chat_search_offline.js",
+        "botui/ui/suite/tests/issue_4375_chat_tabs_preserve_offline.js",
+        "botui/ui/suite/tests/issue_4734_chat_error_localization_offline.js",
+        "botui/ui/suite/tests/issue_4734_chat_fixture_runtime_offline.js"
       ],
       "rust_guards": [
         "botsampledata branch::tests",

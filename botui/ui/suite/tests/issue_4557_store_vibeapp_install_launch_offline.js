@@ -19,6 +19,8 @@ const handler = read("botserver/src/apps/install_handler.rs");
 const store = read("botui/ui/suite/store/store.js");
 const compat = read("botui/ui/suite/js/window-manager/01b_compat.js");
 const catalog = read("botserver/src/apps/catalog_handler.rs");
+const publishFlow = read("botserver/crates/botvibe/src/publish/publish_flow.rs");
+const publishEntry = read("botserver/crates/botvibe/src/publish/publish_entry.rs");
 
 const launcher = read("botserver/src/apps/bot_launcher_apps.rs");
 assert.match(catalog, /principal_scope\(&user, &headers\)/);
@@ -45,5 +47,16 @@ assert.match(compat, /url: "\/suite\/browser\/browser\.html"/);
 assert.match(compat, /raw\.indexOf\("bot-"\) === 0/);
 assert.match(compat, /url: "\/suite\/partials\/chat\.html"/);
 assert.match(catalog, /published_app_launcher_apps\(scope\)/);
+
+// Published launcher metadata records the immutable deployment target and
+// revision; the catalog prefers that URL over the mutable workspace route.
+assert.match(publishFlow, /"url": deployment\["url"\]\.clone\(\)/);
+assert.match(publishFlow, /"revision": deployment\["deploy_rev"\]\.clone\(\)/);
+assert.match(publishEntry, /"url": deployment\["url"\]\.clone\(\)/);
+assert.match(publishEntry, /"revision": deployment\["deploy_rev"\]\.clone\(\)/);
+assert.match(launcher, /fn published_target_url\(project_id: Uuid, launcher: &serde_json::Value\)/);
+assert.match(launcher, /let app_url = published_target_url\(a\.id, &a\.launcher\);/);
+assert.match(launcher, /"url": app_url/);
+assert.match(launcher, /launcher\s*\.get\("url"\)/);
 
 console.log("issue 4557 Store dynamic vibeapp install/deep-link: PASS");

@@ -31,6 +31,7 @@ struct UuidRowNamed {
 
 mod seed;
 mod seed_calendar;
+pub(crate) mod seed_chat;
 mod seed_defaults;
 mod seed_notes;
 mod seed_people;
@@ -42,6 +43,7 @@ mod seed_goals_pack;
 
 pub use seed::*;
 use seed_calendar::*;
+use seed_chat::*;
 use seed_defaults::*;
 use seed_goals_pack::*;
 use seed_people::*;

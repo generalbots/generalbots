@@ -17,8 +17,8 @@ assert.match(renderer, /heading\.textContent = window\.gbT/, "heading is localiz
 assert.match(renderer, /el\.replaceChildren\(card\)/, "the status region is rebuilt from DOM nodes");
 assert.doesNotMatch(renderer, /el\.innerHTML\s*=.*suggestion/, "AI response is never concatenated into HTML");
 for (const locale of ["de", "en", "es", "fr", "it", "ja", "ko", "pt-BR", "ru", "zh-CN"]) {
-  const catalog = read(`botlib/locales/${locale}/suite-tickets.ftl`);
+  const catalog = read(`botlib/locales/${locale}/ui-business.ftl`);
   assert.strictEqual(catalog.split("\n").filter((line) => line.startsWith("tickets-ai-suggestion =")).length, 1,
-    `${locale} has one AI suggestion heading`);
+    `${locale} has one shared AI suggestion heading`);
 }
 console.log("issue 4781 Tickets AI suggestion text rendering: PASS");

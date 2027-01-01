@@ -13,7 +13,7 @@ use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::Text;
 use crate::photos::{object_key, user_bucket, PHOTO_FIXTURES};
-use crate::sample::SAMPLE_USER_ID;
+use crate::sample::{SAMPLE_BOT_ID, SAMPLE_USER_ID};
 /// Name, branch slug and org slug of the default bot.
 ///
 /// The slugs are not optional decoration: the org decides whether the files
@@ -62,6 +62,84 @@ Drive, Docs, XRM, Campaigns, Tasks and the other apps in the suite.
 - Ask for confirmation before sending messages, deleting data or changing shared records.
 - Keep answers concise; show the source file or record when you use one.
 "#;
+
+
+/// Drive location of the sample chat attachment and its owner marker.
+pub(super) fn sample_chat_attachment_locations() -> (String, String, String) {
+    let location = botbasic_core::utils::resolve_bot_drive_location(
+        "sample",
+        Some("sample"),
+        Some("sample"),
+    );
+    let (name, _, _) = crate::db::seed_chat::chat_fixture_attachment();
+    (
+        location.bucket.clone(),
+        location.key_for(&format!("inbox/{name}")),
+        location.key_for(&format!("inbox/.owners/{name}")),
+    )
+}
+
+/// Server-authenticated owner marker matching the Chat attachment preview route.
+pub(super) fn sample_chat_attachment_owner_marker() -> Result<String, String> {
+    let (name, _, _) = crate::db::seed_chat::chat_fixture_attachment();
+    let master_key = botsecurity_crypto::encryption::load_master_encryption_key();
+    let key = botsecurity_crypto::encryption::derive_scope_key(
+        &master_key,
+        "attachment-owner",
+        &SAMPLE_BOT_ID,
+    );
+    botsecurity_crypto::encryption::encrypt_field(
+        &format!("{SAMPLE_USER_ID}:{name}"),
+        &key,
+    )
+    .map_err(|error| format!("sample chat attachment owner marker: {error}"))
+}
+
+async fn seed_sample_chat_attachment(
+    pool: &botcore::shared::utils::DbPool,
+    drive: &dyn DriveRepository,
+) -> Result<(), String> {
+    #[derive(diesel::QueryableByName)]
+    struct CountRow {
+        #[diesel(sql_type = diesel::sql_types::BigInt)]
+        n: i64,
+    }
+    let mut conn = pool.get().map_err(|e| format!("Pool error: {e}"))?;
+    let count: i64 = sql_query("SELECT count(*) AS n FROM bots WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(crate::sample::SAMPLE_BOT_ID)
+        .get_result::<CountRow>(&mut conn)
+        .map_err(|e| format!("probe sample bot: {e}"))?
+        .n;
+    drop(conn);
+    if count == 0 {
+        return Ok(());
+    }
+    let (name, mime, bytes) = crate::db::seed_chat::chat_fixture_attachment();
+    let (bucket, file_key, owner_key) = sample_chat_attachment_locations();
+    drive
+        .create_bucket_if_not_exists(&bucket)
+        .await
+        .map_err(|error| format!("create bucket {bucket}: {error}"))?;
+    if !drive.object_exists(&bucket, &file_key).await.unwrap_or(false) {
+        drive
+            .put_object(&bucket, &file_key, bytes, Some(mime.as_str()))
+            .await
+            .map_err(|error| format!("seed sample chat attachment {name}: {error}"))?;
+    }
+    if !drive.object_exists(&bucket, &owner_key).await.unwrap_or(false) {
+        let marker = sample_chat_attachment_owner_marker()?;
+        drive
+            .put_object(
+                &bucket,
+                &owner_key,
+                marker.into_bytes(),
+                Some("text/plain; charset=utf-8"),
+            )
+            .await
+            .map_err(|error| format!("seed sample chat attachment owner {name}: {error}"))?;
+    }
+    Ok(())
+}
 
 /// Drive location of the sample bot's PROMPT.md, resolved with the same
 /// org/branch rules every bot uses (`sample.gborg/sample.gbai/sample.gbot/PROMPT.md`).
@@ -256,6 +334,7 @@ pub async fn seed_drive_objects(
     }
 
     seed_sample_prompt(pool, drive).await?;
+    seed_sample_chat_attachment(pool, drive).await?;
 
     Ok(())
 }

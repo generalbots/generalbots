@@ -1,4 +1,5 @@
 use super::*;
+use uuid::Uuid;
 
 /// #1289/#1291 — user bots as first-class launcher apps. Every active bot
 /// becomes a chat tile (`bot-{slug}`) that opens the Chat window bound to
@@ -109,8 +110,8 @@ pub(super) fn bot_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
 /// #1291 — vibe-published apps as launcher tiles. Every `apps`/`website`
 /// project whose publish recorded a launcher entry (`payload.launcher.enabled`)
 /// surfaces with id `vibeapp-{project UUID}`; the tile opens the shared Browser
-/// window deep-linked to the app URL (workspace serve route, which proxies
-/// through the platform with auth). Query is best-effort: a DB hiccup
+/// window deep-linked to the recorded published URL (falling back to the
+/// workspace serve route only for legacy rows). Query is best-effort: a DB hiccup
 /// degrades to the static catalog only.
 pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::Value> {
     let pool = match botcore::shared::utils::create_conn() {
@@ -130,9 +131,21 @@ pub(super) fn published_app_launcher_apps(scope: StoreScope) -> Vec<serde_json::
     published_rows(&mut conn, scope)
 }
 
+/// Resolve the launch target for a published Store tile. The launcher record
+/// stores the immutable published URL/revision; only legacy rows without one
+/// fall back to the live workspace serve route.
+fn published_target_url(project_id: Uuid, launcher: &serde_json::Value) -> String {
+    launcher
+        .get("url")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("/api/vibe/projects/{project_id}/serve/index.html"))
+}
+
 fn published_rows(conn: &mut diesel::PgConnection, scope: StoreScope) -> Vec<serde_json::Value> {
     use diesel::prelude::*;
-    use uuid::Uuid;
     #[derive(diesel::QueryableByName)]
     #[diesel(check_for_backend(diesel::pg::Pg))]
     struct AppRow {
@@ -172,10 +185,10 @@ fn published_rows(conn: &mut diesel::PgConnection, scope: StoreScope) -> Vec<ser
                 .chars()
                 .filter(|c| c.is_ascii_alphanumeric() || *c == '-')
                 .collect::<String>();
-            // Browser tile: the workspace serve route renders the app's own
-            // index.html through the platform; the Browser app auto-appends
-            // the auth token for same-origin /serve/ paths.
-            let app_url = format!("/api/vibe/projects/{}/serve/index.html", a.id);
+            // Launch the recorded published target (proxy URL/deployment),
+            // never the mutable development workspace. Legacy launcher rows
+            // without a stored URL keep the workspace serve fallback.
+            let app_url = published_target_url(a.id, &a.launcher);
             json!({
                 // A display slug can collide or change after a rename.
                 "id": format!("vibeapp-{}", a.id),
@@ -239,7 +252,11 @@ mod publication_tests {
             INSERT INTO vibe_projects SELECT lpad(i::text,32,'0')::uuid,
                 CASE WHEN i = 1 THEN 'Demo App' ELSE 'Demo_App' END,
                 CASE WHEN i = 1 THEN 'website' ELSE 'apps' END, NULL,
-                jsonb_build_object('launcher', jsonb_build_object('enabled', i <> 3)),
+                jsonb_build_object('launcher', jsonb_build_object(
+                    'enabled', i <> 3,
+                    'env', 'test',
+                    'url', 'https://published-' || i || '-test.example/',
+                    'revision', 'rev-' || i)),
                 lpad((CASE WHEN i = 4 THEN '9' ELSE '1' END),32,'0')::uuid,
                 lpad((CASE WHEN i = 5 THEN '9' ELSE '2' END),32,'0')::uuid, i
                 FROM generate_series(1,5) i;"#,
@@ -253,9 +270,21 @@ mod publication_tests {
             assert_eq!(row["id"], format!("vibeapp-{project}"));
             assert_eq!(
                 row["deep_link_params"]["url"],
-                format!("/api/vibe/projects/{project}/serve/index.html")
+                format!("https://published-{n}-test.example/")
             );
         }
+        // Later development activity/metadata must not replace the published
+        // tile target with the live workspace serve route.
+        conn.batch_execute(
+            "UPDATE vibe_projects SET payload = jsonb_set(payload, '{dev_revision}', '\"dirty-workspace\"')
+             WHERE updated_at = 1;",
+        )
+        .expect("simulate later development edit metadata");
+        let dirty = published_rows(&mut conn, scope);
+        assert_eq!(
+            dirty[0]["deep_link_params"]["url"],
+            "https://published-2-test.example/"
+        );
         conn.batch_execute(
             "UPDATE vibe_projects SET name = 'Renamed' WHERE updated_at = 2;
              DELETE FROM vibe_projects WHERE updated_at = 1;",
@@ -264,5 +293,36 @@ mod publication_tests {
         let after = published_rows(&mut conn, scope);
         assert_eq!(after.len(), 1);
         assert_eq!(after[0]["id"], before[0]["id"]);
+        assert_eq!(
+            after[0]["deep_link_params"]["url"],
+            "https://published-2-test.example/"
+        );
+    }
+
+    #[test]
+    fn published_tile_launches_recorded_target_when_workspace_changes() {
+        let project = Uuid::from_u128(7);
+        let published = serde_json::json!({
+            "enabled": true,
+            "url": "https://demo-test.generalbots.org/",
+            "revision": "rev-1",
+        });
+        let target = published_target_url(project, &published);
+        assert_eq!(target, "https://demo-test.generalbots.org/");
+        assert!(!target.contains("/serve/"), "published tile must not point at live workspace");
+        // A later development marker in the launcher document cannot change
+        // the immutable published target.
+        let dirty = serde_json::json!({
+            "enabled": true,
+            "url": "https://demo-test.generalbots.org/",
+            "revision": "rev-1",
+            "workspace_dirty": true,
+            "dev_revision": "dirty-workspace",
+        });
+        assert_eq!(published_target_url(project, &dirty), target);
+        assert_eq!(
+            published_target_url(project, &serde_json::json!({"enabled": true})),
+            format!("/api/vibe/projects/{project}/serve/index.html")
+        );
     }
 }

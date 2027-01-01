@@ -163,6 +163,11 @@ chat-tool-result-ready = Toolergebnis verfügbar
 # semantic i18n key (#2542)
 chat-no-suggestions-available = Keine Vorschläge verfügbar
 
+# #4734 — deterministic sample chat fixture suggestions (no external model)
+chat-fixture-suggestion-notes = Fasse die Beispielnotizen zusammen
+chat-fixture-suggestion-tool = Führe das Beispiel-Arbeitsbereichswerkzeug aus
+chat-fixture-tool-description = Prüfe, ob das deterministische Beispielwerkzeug lokal ohne externes Modell antwortet.
+
 # semantic i18n key (#2542)
 chat-start-conversation = Gespräch starten
 

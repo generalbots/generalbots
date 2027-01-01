@@ -125,6 +125,12 @@ pub async fn send_start_suggestions(
     if suggestions.is_empty() {
         suggestions = fallback_suggestions(state, bot_name, user_id).await;
     }
+    if suggestions.is_empty()
+        && crate::llm::sample_chat_fixture::active_for(state, bot_uuid)
+    {
+        let locale = botcore::i18n::locale_for_user_pool(&state.conn, user_id);
+        suggestions = crate::llm::sample_chat_fixture::suggestions(&locale);
+    }
     let switchers = {
         #[cfg(feature = "chat")]
         {

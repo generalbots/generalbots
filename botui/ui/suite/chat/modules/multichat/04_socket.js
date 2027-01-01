@@ -183,13 +183,23 @@
         var previousContent = "";
         data.messages.forEach(function (m) {
           var sender = m.role === "user" ? "user" : "bot";
-          if (sender === "bot" && previousRole === "bot" && previousContent === m.content) {
+          var content = typeof m.content === "string" ? m.content : "";
+          if (sender === "user" && Array.isArray(m.attachments) && m.attachments.length) {
+            var names = m.attachments.map(function (a) {
+              return a && a.name ? String(a.name) : "";
+            }).filter(Boolean);
+            if (names.length) {
+              var suffix = "\u{1f4ce} " + names.join(", ");
+              content = content ? content + "\n\n" + suffix : suffix;
+            }
+          }
+          if (sender === "bot" && previousRole === "bot" && previousContent === content) {
             return;
           }
           previousRole = sender;
-          previousContent = m.content;
-          pushScrollback(t, sender, m.content);
-          MC.appendToContainer(t.pane, sender, m.content);
+          previousContent = content;
+          pushScrollback(t, sender, content);
+          MC.appendToContainer(t.pane, sender, content);
         });
         if (typeof hydrateVmAttachments === "function") {
           hydrateVmAttachments(t.pane);

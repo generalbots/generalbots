@@ -108,6 +108,14 @@ Platform superadmins can open **Authentication → Identity providers** and choo
 
 **Test connection** applies to the selected provider. If you switch providers while a test is running, run a new test for the selected provider. **Reload** reads the saved configuration again. If access is denied, Cloud hides the editor and clears the unsaved secret.
 
+## Managing SaaS providers
+
+Platform superadmins can open **Provider operations → SaaS Providers**. Search for an existing operating organization and choose its commercial branch; the public name and slug identify the seller in the Store. Other members do not see the navigation entry or provider data.
+
+**Save draft** creates or edits a provider safely without enabling sales. Verify a custom domain before using it for links, and publish an offer with valid settlement configuration before paid sales. A listed provider may use a platform URL without a custom domain.
+
+Preview the impact before pausing or retiring a provider. Pausing stops new sales while preserving existing access, support, invoices and contracted renewals. Retirement requires a customer disposition. Changing the operating organization uses the separate transfer action with its own reason; it is not an ordinary edit. If another administrator changed the provider first, reload before saving to keep the newer revision. Organizations and branches referenced by a provider cannot be removed.
+
 ## Navigate Cloud on a phone
 
 Open **Menu** to move focus into navigation. Tab moves through the links

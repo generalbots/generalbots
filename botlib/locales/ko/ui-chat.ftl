@@ -163,6 +163,11 @@ chat-tool-result-ready = 도구 결과를 사용할 수 있습니다
 # semantic i18n key (#2542)
 chat-no-suggestions-available = 사용 가능한 제안 없음
 
+# #4734 — deterministic sample chat fixture suggestions (no external model)
+chat-fixture-suggestion-notes = 샘플 메모 요약하기
+chat-fixture-suggestion-tool = 샘플 작업 공간 도구 실행하기
+chat-fixture-tool-description = 외부 모델 없이 결정적 샘플 작업 공간 도구가 로컬에서 응답하는지 확인합니다.
+
 # semantic i18n key (#2542)
 chat-start-conversation = 대화 시작
 

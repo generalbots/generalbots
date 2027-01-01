@@ -161,7 +161,7 @@ async fn send_start_suggestions(
     session_id: Uuid,
     user_id: Uuid,
 ) {
-    let suggestions = {
+    let mut suggestions = {
         #[cfg(feature = "chat")]
         {
             crate::basic::keywords::add_suggestion::get_suggestions(
@@ -174,6 +174,12 @@ async fn send_start_suggestions(
         #[cfg(not(feature = "chat"))]
         Vec::new()
     };
+    if suggestions.is_empty()
+        && crate::llm::sample_chat_fixture::active_for(state, bot_uuid)
+    {
+        let locale = botcore::i18n::locale_for_user_pool(&state.conn, user_id);
+        suggestions = crate::llm::sample_chat_fixture::suggestions(&locale);
+    }
     let switchers = {
         #[cfg(feature = "chat")]
         {
@@ -196,10 +202,7 @@ async fn send_start_suggestions(
             message_type: botlib::message_types::MessageType::BOT_RESPONSE,
             stream_token: None,
             is_complete: true,
-            suggestions: suggestions
-                .into_iter()
-                .map(|s| botlib::models::Suggestion::new(s.text))
-                .collect(),
+            suggestions,
             switchers,
             context_name: None,
             context_length: 0,

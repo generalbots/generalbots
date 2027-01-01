@@ -155,7 +155,7 @@ or gaps, and source review alone provides no runtime verdict.
 | campaigns | `campaign-list-create` · read_write · Marketing campaign list and create | branch | `botserver/crates/botmarketing/src/campaigns.rs`, `botserver/crates/botmarketing/src/routes.rs` | List filters on branch and create stores it. Both can fall back to default scope. |
 | campaigns | `recipients-delivery-history` · read_write · Recipients, publication, delivery and event history | unclassified | `botserver/crates/botmarketing/src/routes.rs` | Trace these operations and worker permission rechecks separately. |
 | canvas | `canvases-collaborators-files` · read_write · Canvases, collaborators and file operations | unclassified | `botui/ui/suite/canvas/canvas.html` | Trace canvas ACLs and underlying file scope separately. |
-| chat | `conversations-settings-attachments` · read_write · Conversations, model settings and attachments | unclassified | `botui/ui/suite/partials/chat.html` | Trace history, WebSocket identity, files and linked agent services. |
+| chat | `conversations-settings-attachments` · read_write · Conversations, model settings and attachments | unclassified | `botui/ui/suite/partials/chat.html`, `botserver/crates/botsampledata/src/db/seed_chat.rs`, `botserver/src/llm/sample_chat_fixture.rs` | Trace history, WebSocket identity, files and linked agent services. Sample boot seeding adds two deterministic localized sample-branch conversations (one with attachment metadata) and the sample bot fixture config; the gated fixture provider answers only the configured sample bot without network or paid model calls. History and ownership remain server-scoped. |
 | clock | `state-preferences` · local · Clock state and preferences | local | `botui/ui/suite/clock/clock-modes.js`, `botui/ui/suite/clock/clock-compare.js` | Clock state lives in the browser. Clock Compare consults the auth endpoint for identity. |
 | database | `connections-schema-rows` · read_write · Database connections, schema and rows | unclassified | `botui/ui/suite/database/database.html` | Trace connection, database and row ownership. |
 | designer | `artifacts-file-reads-saves` · read_write · Designer artifacts and file reads or saves | unclassified | `botui/ui/suite/designer.html` | Trace designer data, generated artifacts and file access. |
@@ -278,7 +278,7 @@ guard rejects drift between the two.
 | calendar | office | mixed | 1 decided, 1 pending | pending (not authored) | none | #4163 |
 | campaigns | business | mixed | 1 decided, 1 pending | pending (not authored) | none | #4163 |
 | canvas | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
-| chat | chat-ai | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
+| chat | chat-ai | pending | 0 decided, 1 pending | authored, awaiting execution | `botserver/crates/botsampledata/src/db/seed_chat.rs` | #4734 |
 | clock | desktop | decided | 1 decided, 0 pending | pending (not authored) | none | #4163 |
 | database | platform | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
 | designer | office | pending | 0 decided, 1 pending | pending (not authored) | none | #4163 |
@@ -353,6 +353,7 @@ but its execution results are not recorded here as runtime or browser passes.
 
 | App ID | Fixture source | Assertions | Result |
 | --- | --- | --- | --- |
+| chat | `botserver/crates/botsampledata/src/db/seed_chat.rs` | The sample branch boot seed inserts two deterministic localized conversations with attachment metadata using UUIDv5 ids and conflict-guarded SQL plus the sample bot chat-fixture configuration; the attachment seed writes sample-chat-notes.txt and its encrypted owner marker into the sample bot Drive inbox; the gated no-paid-LLM provider returns deterministic delayed chunks, fixture tool follow-ups, localized suggestion chips, attachment acknowledgements and classified errors only for the configured sample bot; offline runtime tests drive send/stream, suggestion/tool/attachment and resume/two-conversation retry flows without network or paid model calls. | Authored and source-checked, awaiting execution; browser evidence pending |
 | events | `botserver/crates/botevents/src/office/runtime_tenant_tests.rs` | Two branches of one organization and one branch of another each see their own stream IDs, cursor pages and dead-letter counts. The same actor publishes in both branches of the first organization. Delayed replay stays in the issuing branch and leaves the other queues intact. | Passed `branch_cursors_and_delayed_replay_stay_with_the_issuing_scope` at `cece4f1152`. Browser evidence pending |
 | goals | `botserver/crates/botanalytics/src/goals/export_tests.rs` | The export predicate and assembler produce exact IDs and counts for the same user in two fixture scopes. A private objective stays in its issuing branch and a foreign organization is excluded. | Passed `same_viewer_exports_only_the_selected_branch_and_organization` at `cece4f1152`. Browser evidence pending |
 | mail | `botserver/crates/botemail/src/fixture_tests.rs` | The release-safe authenticated POST /api/ui/email/fixture seeds the deterministic local demo@generalbots.local mailbox for the verified caller and branch with four inbox messages and eight total messages across folders, categories, a draft, an archived newsletter rule and a default signature; rerunning is idempotent, a foreign owner is isolated, and unauthenticated callers receive 401. Offline tests cover localized copy, local Sent delivery without SMTP, signature JSON/HTMX parity, rule deletion and the DELETE /api/ui/email cleanup permission. | Authored and source-checked, awaiting execution; browser evidence pending |
@@ -370,7 +371,7 @@ built-in demo transport. It checks replay and queue destinations. The Goals
 fixture passes synthetic rows to the production export predicate and assembler.
 Both branches have a private objective owned by the same viewer. An explicitly shared
 catalog and actual multi-branch grant resolution still need fixture coverage.
-The 60 other apps remain `pending` for an isolated synthetic data-scope
+The 58 other apps remain `pending` for an isolated synthetic data-scope
 fixture; each still needs the required outcomes (owner, approved collaborator,
 different branch, different organization, revoked grant, list/detail/pagination
 and export where applicable, denied edit leaving every fixture unchanged, and
