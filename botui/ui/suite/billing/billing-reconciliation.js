@@ -7,6 +7,9 @@
         selectedId: null,
         selectedEvent: null,
         detailGeneration: 0,
+        reportGeneration: 0,
+        queueGeneration: 0,
+        queueQuery: null,
         busy: false,
         loaded: false,
         keys: {}
@@ -150,12 +153,15 @@
     async function loadReport() {
         if (!root()) return;
         updateExportLinks();
+        var generation = ++state.reportGeneration;
         var url = "/api/billing/reconciliation/summary" + queryString();
         try {
             var data = await fetchJson(url);
+            if (generation !== state.reportGeneration) return;
             state.loaded = true;
             renderReport(data);
         } catch (error) {
+            if (generation !== state.reportGeneration) return;
             window.console.error("billing reconciliation load failed", error);
             setOutput([statusNode(t("billing-reconciliation-load-failed",
                 "Reconciliation could not be loaded.") + " " + (error.message || ""), "error")]);
@@ -184,13 +190,30 @@
         }
         events.forEach(function (event) { host.append(queueButton(event)); });
     }
+    function clearSelection() {
+        guards.beginSelection(state, null, byId("billing-recon-reason"));
+        renderSelected(null, []);
+    }
     async function loadQueue() {
         if (!root()) return;
         var query = queryString();
+        var generation = ++state.queueGeneration;
+        if (state.queueQuery !== query) {
+            state.queueQuery = query;
+            clearSelection();
+            byId("billing-recon-queue").replaceChildren();
+        }
         try {
             var data = await fetchJson("/api/billing/reconciliation/queue" + query);
-            renderQueue(data && Array.isArray(data.events) ? data.events : []);
+            if (generation !== state.queueGeneration) return;
+            var events = data && Array.isArray(data.events) ? data.events : [];
+            if (state.selectedId && !events.some(function (event) {
+                return String(event.id) === state.selectedId;
+            })) clearSelection();
+            renderQueue(events);
         } catch (error) {
+            if (generation !== state.queueGeneration) return;
+            clearSelection();
             window.console.error("billing reconciliation queue failed", error);
             var host = byId("billing-recon-queue");
             if (host) {
