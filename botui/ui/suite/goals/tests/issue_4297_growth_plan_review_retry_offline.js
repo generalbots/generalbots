@@ -113,6 +113,17 @@ assert.strictEqual(G.errorMessage({ status: 409, code: "growth_plan_conflict", r
   full.active = true;
   G.currentDraft.assignment_preview.assignments.push({ user_id: "alice", hours: 1 });
   assert.equal(G.collectReviewRevalidation().availability_valid, false, "combined work exceeds capacity");
+  const firstWeek = "2026-12-21", secondWeek = "2026-12-28";
+  G.currentDraft.assignment_preview = {
+    people: [{ ...full, week_key: firstWeek }, { ...full, week_key: secondWeek, leave_hours: 2 }],
+    assignments: [{ user_id: "alice", hours: 4, week_key: firstWeek },
+      { user_id: "alice", hours: 6, week_key: secondWeek }]
+  };
+  assert.equal(G.collectReviewRevalidation().availability_valid, true, "each week has its own capacity");
+  G.currentDraft.assignment_preview.assignments[1].hours = 7;
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "second week exceeds capacity");
+  G.currentDraft.assignment_preview.assignments[1].week_key = "2027-01-04";
+  assert.equal(G.collectReviewRevalidation().availability_valid, false, "unknown week");
   delete G.currentDraft.assignment_preview;
 
   const calls = [];

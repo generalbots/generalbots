@@ -1,5 +1,6 @@
 //! Offline assignment regressions for #4298.
 use super::*;
+use std::collections::BTreeMap;
 
 fn rep(id: u128, hours: f64) -> PersonInput {
     PersonInput {
@@ -108,6 +109,7 @@ fn weekly_split_survives_cross_app_duplicates_and_repeated_rows() {
 fn pins_respect_scope_capacity_and_remaining_effort() {
     let mut request = sales_request();
     request.pinned = [3, 4, 5, 99, 1, 2].map(|id| WorkAssignment {
+        week_key: None,
         work_item_key: "sales".into(),
         user_id: Uuid::from_u128(id),
         hours: 20.0,
@@ -175,6 +177,71 @@ fn full_utilization_allows_no_extra_hours_or_ineligible_people() {
     assert!(!fits_capacity(&preview));
 }
 
+fn capacity_preview(week_key: Option<&str>, assigned: f64) -> AssignmentPreview {
+    let key = week_key.map(str::to_owned);
+    AssignmentPreview {
+        available_hours_by_unit: BTreeMap::new(),
+        department_id: None,
+        rerun_department_id: None,
+        preserved_department_ids: vec![],
+        people: vec![PersonAvailability {
+            week_key: key.clone(),
+            user_id: Uuid::from_u128(50),
+            name: None,
+            active: true,
+            in_scope: true,
+            role_eligible: true,
+            eligible: false,
+            weekly_hours: Some(8.0),
+            booked_project_hours: 0.0,
+            booked_task_hours: 0.0,
+            booked_hours: 0.0,
+            leave_hours: 0.0,
+            locked_hours: 0.0,
+            available_hours: Some(8.0),
+            availability_known: true,
+            timezone: None,
+            bookings_deduplicated: 0,
+            exclusion_reason: Some("no_remaining_capacity".into()),
+            reason: String::new(),
+        }],
+        assignments: vec![WorkAssignment {
+            week_key: key,
+            work_item_key: "capacity-check".into(),
+            user_id: Uuid::from_u128(50),
+            hours: assigned,
+            reason: String::new(),
+            pinned: false,
+        }],
+        unassigned: vec![],
+        uncovered_hours: 0.0,
+        unknown_availability_user_ids: vec![],
+        explanations: vec![],
+        unassigned_queue_id: Uuid::nil(),
+        ownership_rule: String::new(),
+    }
+}
+
+#[test]
+fn capacity_is_checked_per_week_for_the_same_person() {
+    let mut first = capacity_preview(Some("2025-03-03"), 6.0);
+    let second = capacity_preview(Some("2025-03-10"), 6.0);
+    first.people.extend(second.people);
+    first.assignments.extend(second.assignments);
+    assert!(fits_capacity(&first));
+
+    first.assignments[1].hours = 8.1;
+    assert!(!fits_capacity(&first));
+}
+
+#[test]
+fn legacy_untagged_assignments_still_check_numeric_capacity() {
+    let mut legacy = capacity_preview(None, 8.0);
+    assert!(fits_capacity(&legacy));
+    legacy.assignments[0].hours = 8.1;
+    assert!(!fits_capacity(&legacy));
+}
+
 #[test]
 fn initiative_capacity_deducts_existing_work_and_leave_once() {
     let mut request = sales_request();
@@ -223,6 +290,7 @@ fn a_pin_cannot_allocate_hours_outside_the_people_directory_unit() {
         person.unit_ids = vec![other];
     }
     request.pinned.push(WorkAssignment {
+        week_key: None,
         work_item_key: "sales".into(),
         user_id: Uuid::from_u128(1),
         hours: 2.0,

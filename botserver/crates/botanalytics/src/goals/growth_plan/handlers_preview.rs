@@ -1,6 +1,6 @@
 //! Preview, initiative, assignment, reconciliation and read-only revenue routes.
 
-use super::assign::{apply_assignment_preview, reassign_work};
+use super::assign::apply_assignment_preview;
 use super::initiatives::{decompose_work_items, propose_initiatives, InitiativeContext};
 use super::reconcile::build_reconcile_report;
 use super::reconcile_draft::{apply_report_to_draft, enrich_request_from_draft};
@@ -44,7 +44,6 @@ pub async fn preview_growth_plan_assignment(
         if request.work_items.is_empty() {
             request.work_items = draft.work_items.clone();
         }
-        super::live_capacity::refresh(&mut conn, &draft, &mut request)?;
         if request.pinned.is_empty() {
             request.pinned = draft
                 .assignment_preview
@@ -54,7 +53,12 @@ pub async fn preview_growth_plan_assignment(
                 .cloned()
                 .collect();
         }
-        let preview = reassign_work(&request, &draft.assignment_preview);
+        let preview = super::live_capacity::refresh(
+            &mut conn,
+            &draft,
+            &request,
+            &draft.assignment_preview,
+        )?;
         if request.rerun_department_id.is_none() {
             let mut work_items = request.work_items.clone();
             apply_assignment_preview(&mut work_items, &preview);
@@ -163,7 +167,7 @@ pub async fn preview_growth_plan_initiatives(
         let initiatives = propose_initiatives(&context)?;
         draft.revision = draft.revision.saturating_add(1);
         let mut work_items = decompose_work_items(&context, &initiatives);
-        let assignment = reassign_work(&AssignmentRequest {
+        let assignment = super::assign::reassign_work(&AssignmentRequest {
             department_id: None,
             rerun_department_id: None,
             preserve_department_ids: Vec::new(),

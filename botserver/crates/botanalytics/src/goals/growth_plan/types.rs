@@ -701,6 +701,10 @@ pub struct BookingInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PersonAvailability {
+    /// Monday-keyed week for which this availability was resolved. Older saved
+    /// previews omit it and are revalidated from live data before publication.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_key: Option<String>,
     pub user_id: Uuid,
     pub name: Option<String>,
     pub active: bool,
@@ -723,6 +727,9 @@ pub struct PersonAvailability {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkAssignment {
+    /// Monday-keyed week for this allocation. Missing on legacy saved drafts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week_key: Option<String>,
     pub work_item_key: String,
     pub user_id: Uuid,
     pub hours: f64,

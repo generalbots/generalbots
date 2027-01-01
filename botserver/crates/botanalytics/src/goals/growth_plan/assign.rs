@@ -117,7 +117,11 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
             for split in saved.assignments.iter().filter(|a| a.work_item_key == item.item_key) {
                 if assigned_pairs.insert((item.item_key.clone(), split.user_id)) {
                     consume_capacity(&mut people, split.user_id, split.hours);
-                    assignments.push(split.clone());
+                    let mut split = split.clone();
+                    if split.week_key.is_none() {
+                        split.week_key = Some(week.clone());
+                    }
+                    assignments.push(split);
                 }
             }
             unassigned.extend(saved.unassigned.iter().filter(|u| u.work_item_key == item.item_key).cloned());
@@ -128,6 +132,9 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
         }
         if let Some(existing) = item.assignment.as_ref() {
             let mut preserved = existing.clone();
+            if preserved.week_key.is_none() {
+                preserved.week_key = Some(week.clone());
+            }
             if preserved.work_item_key.trim().is_empty() {
                 preserved.work_item_key = item.item_key.clone();
             }
@@ -193,6 +200,7 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
             pinned.reason.clone()
         };
         assignments.push(WorkAssignment {
+            week_key: Some(week.clone()),
             work_item_key: item.item_key.clone(),
             user_id: pinned.user_id,
             hours,
@@ -316,6 +324,7 @@ fn allocate(request: &AssignmentRequest, previous: Option<&AssignmentPreview>) -
             );
             explanations.push(explanation.clone());
             assignments.push(WorkAssignment {
+                week_key: Some(week.clone()),
                 work_item_key: item.item_key.clone(),
                 user_id: person.user_id,
                 hours,

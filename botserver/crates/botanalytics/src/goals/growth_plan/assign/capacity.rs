@@ -38,20 +38,23 @@ pub(in super::super) fn fits_capacity(preview: &AssignmentPreview) -> bool {
         if !split.hours.is_finite() || split.hours <= 0.0 {
             return false;
         }
-        *totals.entry(split.user_id).or_insert(0.0) += split.hours;
+        *totals
+            .entry((split.week_key.clone(), split.user_id))
+            .or_insert(0.0) += split.hours;
     }
-    totals.into_iter().all(|(id, total)| {
+    totals.into_iter().all(|((week_key, id), total)| {
         preview
             .people
             .iter()
-            .find(|row| row.user_id == id)
+            .find(|row| row.user_id == id && row.week_key == week_key)
             .is_some_and(|row| {
-                row.active
+                let eligible = row.active
                     && row.in_scope
                     && row.role_eligible
                     && row.availability_known
                     && (row.eligible
-                        || row.exclusion_reason.as_deref() == Some("no_remaining_capacity"))
+                        || row.exclusion_reason.as_deref() == Some("no_remaining_capacity"));
+                eligible
                     && row.weekly_hours.is_some_and(|weekly| {
                         round_hours(total)
                             <= round_hours(weekly - row.booked_hours - row.leave_hours)

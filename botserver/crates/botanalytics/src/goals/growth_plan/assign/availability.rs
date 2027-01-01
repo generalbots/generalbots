@@ -201,6 +201,7 @@ pub fn resolve_availability(
                 .unwrap_or_else(|| "not eligible".to_string())
         };
         rows.push(PersonAvailability {
+            week_key: Some(week_key.to_string()),
             user_id: person.user_id,
             name: person.name.clone(),
             active,

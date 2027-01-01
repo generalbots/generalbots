@@ -140,14 +140,17 @@
     const assignment = draft.assignment_preview || {};
     const people = Array.isArray(assignment.people) ? assignment.people : [];
     const assignments = Array.isArray(assignment.assignments) ? assignment.assignments : [];
+    function capacityKey(row) {
+      return JSON.stringify([row && row.user_id, row && row.week_key || null]);
+    }
     const hoursByPerson = new Map();
     assignments.forEach(function (row) {
-      const id = String(row && row.user_id || "");
+      const id = capacityKey(row);
       hoursByPerson.set(id, (hoursByPerson.get(id) || 0) + Number(row && row.hours || 0));
     });
     const availabilityValid = !people.length || assignments.every(function (row) {
       const person = people.find(function (entry) {
-        return String(entry.user_id) === String(row && row.user_id);
+        return capacityKey(entry) === capacityKey(row);
       });
       if (!person || !person.active || !person.in_scope || !person.role_eligible ||
           person.availability_known === false ||
@@ -156,7 +159,7 @@
       const remaining = Number(person.weekly_hours || 0) - Number(person.booked_hours || 0) -
         Number(person.leave_hours || 0);
       return Number.isFinite(remaining) &&
-        (hoursByPerson.get(String(person.user_id)) || 0) <= remaining + 0.000001;
+        (hoursByPerson.get(capacityKey(person)) || 0) <= remaining + 0.000001;
     });
     return {
       role_valid: review.can_edit !== false,
