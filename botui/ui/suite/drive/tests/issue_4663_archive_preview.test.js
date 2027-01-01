@@ -170,6 +170,143 @@ test("per-entry preview renders safe text and download uses entry endpoint", asy
   h.closeModal();
 });
 
+test("server-backed listing and extraction covers compressed streams and compressed TARs", async () => {
+  const gzip = [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 3];
+  const bzip2 = [0x42, 0x5a, 0x68, 0x39];
+  const xz = [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00];
+  const zstd = [0x28, 0xb5, 0x2f, 0xfd];
+  const lz4 = [0x04, 0x22, 0x4d, 0x18];
+  const cases = [
+    { file: "hello.txt.gz", format: "gz", magic: gzip, entry: "hello.txt" },
+    { file: "hello.txt.bz2", format: "bz2", magic: bzip2, entry: "hello.txt" },
+    { file: "hello.txt.xz", format: "xz", magic: xz, entry: "hello.txt" },
+    { file: "hello.txt.zst", format: "zst", magic: zstd, entry: "hello.txt" },
+    { file: "hello.txt.lz4", format: "lz4", magic: lz4, entry: "hello.txt" },
+    { file: "bundle.tar.gz", format: "tgz", magic: gzip, entry: "folder/a.txt" },
+    { file: "bundle.tbz2", format: "tbz2", magic: bzip2, entry: "folder/a.txt" },
+    { file: "bundle.txz", format: "txz", magic: xz, entry: "folder/a.txt" },
+    { file: "bundle.tar.zst", format: "tzst", magic: zstd, entry: "folder/a.txt" },
+    { file: "bundle.tar.lz4", format: "tlz4", magic: lz4, entry: "folder/a.txt" },
+    { file: "bundle.tar.bz2", format: "tbz2", magic: bzip2, entry: "folder/a.txt" },
+    { file: "bundle.tar.xz", format: "txz", magic: xz, entry: "folder/a.txt" },
+    { file: "bundle.tzst", format: "tzst", magic: zstd, entry: "folder/a.txt" },
+    { file: "bundle.tlz4", format: "tlz4", magic: lz4, entry: "folder/a.txt" }
+  ];
+  for (const item of cases) {
+    const h = loadArchiveHarness({ currentPath: "work" });
+    const calls = [];
+    h.setFetch(async (url, init) => {
+      calls.push({ url, init });
+      if (init && init.method === "POST" && url === "/api/files/archive/extract") {
+        return jsonResponse({ success: true, created: 1, skipped: 0, folder: "folder", audit_id: "a-1" });
+      }
+      return jsonResponse({
+        format: item.format,
+        formatName: item.format,
+        status: "ok",
+        statusCode: "archive-ok",
+        reason: null,
+        entryCount: 1,
+        totalUncompressed: 5,
+        totalCompressed: 40,
+        ratio: 0.13,
+        encrypted: false,
+        truncated: false,
+        corrupt: false,
+        entries: [{
+          name: item.entry, size: 5, compressedSize: 40, modified: null,
+          encrypted: false, directory: false, entryType: "file", compression: item.format
+        }],
+        capabilities: { canList: true, canExtract: true, canCreate: false, encryption: false },
+        limits: {}
+      });
+    });
+    await h.showPreviewModal(item.file, item.file.split(".").pop(),
+      new Blob([new Uint8Array(item.magic)]), item.file, null, "main.gbai");
+    ok(calls.length >= 1, item.file + " calls server archive listing");
+    ok(calls[0].url.indexOf("/api/files/archive?") === 0, item.file + " uses archive list endpoint");
+    ok(calls[0].url.includes("path=" + encodeURIComponent(item.file)), item.file + " sends path");
+    ok(calls[0].url.includes("bucket=main.gbai"), item.file + " sends bucket");
+    const table = h.byClass("gb-preview-archive-table")[0];
+    ok(table, item.file + " renders server-backed archive table");
+    ok(table.textContent.includes(item.entry), item.file + " server entry visible");
+    ok(!h.byClass("gb-preview-no-preview")[0], item.file + " does not show no-preview card");
+    const extractAll = h.all(h.body, node => node.tagName === "BUTTON"
+      && node.textContent === "Extract all")[0];
+    ok(extractAll, item.file + " exposes Extract all");
+    h.trigger(extractAll, "click");
+    await tick();
+    const extractCall = calls.find(call => call.url === "/api/files/archive/extract");
+    ok(extractCall, item.file + " extracts through server endpoint");
+    const body = JSON.parse(extractCall.init.body);
+    eq(body.path, item.file);
+    eq(body.destination, "work");
+    eq(body.create_folder, true);
+    h.closeModal();
+  }
+});
+
+test("server-backed corrupt compressed archive shows typed reason without extract actions", async () => {
+  const h = loadArchiveHarness();
+  h.setFetch(async () => jsonResponse({
+    format: "gz",
+    formatName: "Gzip compressed archive",
+    status: "corrupt",
+    statusCode: "archive-corrupt",
+    reason: "corrupt_archive",
+    entryCount: 0,
+    totalUncompressed: 0,
+    totalCompressed: 10,
+    ratio: null,
+    encrypted: false,
+    truncated: false,
+    corrupt: true,
+    entries: [],
+    capabilities: { canList: true, canExtract: true, canCreate: false, encryption: false },
+    limits: {}
+  }));
+  await h.showPreviewModal("broken.gz", "gz",
+    new Blob([new Uint8Array([0x1f, 0x8b, 0x08, 0, 0, 0])]), "broken.gz", null, "main.gbai");
+  const noPreview = h.byClass("gb-preview-no-preview")[0];
+  ok(noPreview, "typed corrupt state rendered");
+  ok(noPreview.textContent.toLowerCase().includes("corrupt"), "corrupt reason localized");
+  ok(!h.all(h.body, node => node.tagName === "BUTTON" && node.textContent === "Extract all").length,
+    "no extract action for corrupt compressed archive");
+  const meta = h.all(h.body, node => node.getAttribute("data-format-metadata") === "1")[0];
+  eq(meta.getAttribute("data-metadata-status"), "metadata-corrupt");
+  h.closeModal();
+});
+
+test("compressed formats use archive-list renderer and server wiring is present", async () => {
+  const h = loadArchiveHarness();
+  const registry = h.window.DriveFormatRegistry;
+  for (const id of ["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "lz4"]) {
+    const format = registry.formatById(id);
+    ok(format, "registry format " + id);
+    eq(format.renderer, "archive-list", id + " uses archive-list renderer");
+    eq(format.previewable, true, id + " previewable");
+  }
+  ok(registry.extensionForName("bundle.tar.zst").format.id === "zst", "tar.zst alias");
+  ok(registry.extensionForName("bundle.tar.lz4").format.id === "lz4", "tar.lz4 alias");
+  const fs = require("fs");
+  const path = require("path");
+  const root = path.join(__dirname, "..", "..", "..", "..", "..");
+  const archiveJs = fs.readFileSync(path.join(root, "botui", "ui", "suite", "drive",
+    "modules", "08_preview_archive.js"), "utf8");
+  ok(archiveJs.includes("driveArchiveMergeServerSummary"), "server merge helper wired");
+  ok(archiveJs.includes("DriveArchiveApi") && archiveJs.includes("api.list("),
+    "archive API listing wired");
+  ok(!/\["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "lz4"\]/.test(archiveJs),
+    "compressed formats no longer marked codec unavailable");
+  const uiJs = fs.readFileSync(path.join(root, "botui", "ui", "suite", "drive",
+    "modules", "08_drive_archive_ui.js"), "utf8");
+  ok(uiJs.includes("serverArchiveSummary"), "server summary adapter present");
+  const docs = fs.readFileSync(path.join(root, "botbook", "src", "07-user-interface",
+    "apps", "drive.md"), "utf8");
+  ok(docs.includes("TAR.LZ4") && docs.includes("server archive service"),
+    "Drive docs cover compressed archive support");
+});
+
 (async () => {
   for (const [name, fn] of tests) {
     try {

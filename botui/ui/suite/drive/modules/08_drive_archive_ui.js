@@ -121,6 +121,57 @@
         setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
     }
 
+    function serverArchiveSummary(metadata, summary) {
+        if (!metadata || !metadata.format || !summary || typeof summary !== "object") return null;
+        if (typeof summary.format !== "string" || !summary.format) return null;
+        if (!Array.isArray(summary.entries) && !summary.status && !summary.reason) return null;
+        var original = metadata.facts && metadata.facts.archive ? metadata.facts.archive : {};
+        var entries = (Array.isArray(summary.entries) ? summary.entries : []).map(function (entry) {
+            var name = String(entry && entry.name || "");
+            var directory = !!(entry && entry.directory) || /\/$/.test(name);
+            return {
+                name: name,
+                size: Number(entry && entry.size) || 0,
+                compressedSize: entry && entry.compressedSize !== undefined && entry.compressedSize !== null
+                    ? Number(entry.compressedSize) : null,
+                modified: entry && entry.modified ? entry.modified : null,
+                encrypted: !!(entry && entry.encrypted),
+                directory: directory,
+                entryType: entry && entry.entryType ? entry.entryType : (directory ? "directory" : "file")
+            };
+        });
+        var topNames = [];
+        entries.forEach(function (entry) {
+            var top = entry.name.split("/")[0];
+            if (top && topNames.indexOf(top) === -1 && topNames.length < 100) topNames.push(top);
+        });
+        var archive = {
+            format: summary.format,
+            entryCount: typeof summary.entryCount === "number" ? summary.entryCount : entries.length,
+            totalUncompressed: typeof summary.totalUncompressed === "number"
+                ? summary.totalUncompressed : original.totalUncompressed,
+            totalCompressed: typeof summary.totalCompressed === "number"
+                ? summary.totalCompressed : original.totalCompressed,
+            ratio: summary.ratio !== undefined ? summary.ratio : original.ratio,
+            encrypted: summary.encrypted === true,
+            originalName: summary.originalName || original.originalName || null,
+            entries: entries,
+            topLevelNames: topNames.length ? topNames : (original.topLevelNames || []),
+            truncated: summary.truncated === true,
+            corrupt: summary.corrupt === true,
+            reason: summary.reason || null,
+            status: summary.status || "ok"
+        };
+        var merged = Object.assign({}, metadata, { facts: Object.assign({}, metadata.facts || {}) });
+        merged.facts.archive = archive;
+        var status = String(summary.status || "ok");
+        if (status === "encrypted" || status === "truncated" || status === "corrupt" || status === "ok") {
+            merged.status = status;
+            merged.status_code = "metadata-" + status;
+        }
+        return merged;
+    }
+
     window.DriveArchiveUi = {
         t: t,
         el: el,
@@ -134,6 +185,7 @@
         defaultArchiveName: defaultArchiveName,
         reloadFolder: reloadFolder,
         closeOverlay: closeOverlay,
-        saveBlob: saveBlob
+        saveBlob: saveBlob,
+        serverArchiveSummary: serverArchiveSummary
     };
 })();

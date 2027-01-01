@@ -58,10 +58,22 @@ pub(super) fn make_stream_gzip() -> Vec<u8> { decode_hex(STREAM_GZIP_HEX) }
 pub(super) fn make_stream_bzip2() -> Vec<u8> { decode_hex(STREAM_BZIP2_HEX) }
 pub(super) fn make_stream_xz() -> Vec<u8> { decode_hex(STREAM_XZ_HEX) }
 pub(super) fn make_stream_zstd() -> Vec<u8> { decode_hex(STREAM_ZSTD_HEX) }
+pub(super) fn make_stream_lz4() -> Vec<u8> { decode_hex(STREAM_LZ4_HEX) }
 pub(super) fn make_tar_gzip() -> Vec<u8> { decode_hex(TAR_GZIP_HEX) }
 pub(super) fn make_tar_bzip2() -> Vec<u8> { decode_hex(TAR_BZIP2_HEX) }
 pub(super) fn make_tar_xz() -> Vec<u8> { decode_hex(TAR_XZ_HEX) }
 pub(super) fn make_tar_zstd() -> Vec<u8> { decode_hex(TAR_ZSTD_HEX) }
+pub(super) fn make_tar_lz4() -> Vec<u8> { decode_hex(TAR_LZ4_HEX) }
+pub(super) const STREAM_LZ4_HEX: &str = concat!(
+    "04224d18684018000000000000004f1800008068656c6c6f20636f6d707265737365642073747265616d0a00000000",
+);
+pub(super) const TAR_LZ4_HEX: &str = concat!(
+    "04224d186840000e00000000000079c10000007f666f6c6465720001004a713030303037353508003c30303008000001000b",
+    "0c0070373134310020353d000f01004d8075737461720030300c000f0100e0020002602f612e74787410000f01004100d501",
+    "31363434080002e001010100040800353030301c020001009f0030313031373400209401520f0002ec50616c70686109000f",
+    "0100ffe50300045fc3a7c3a36f04044500d5030f00040b051c000001007f003031313533310004ff543f626574ff03ffea0f",
+    "0100ffffffec50000000000000000000",
+);
 pub(super) const BOMB_GZIP_HEX: &str = concat!(
     "1f8b0800000000000203edc13101000000c2a0f54f6d0d0fa00000000000000000000000000000000000000078300253",
     "2f97204e0000",

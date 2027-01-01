@@ -56,10 +56,23 @@ function driveArchiveReasonFor(metadata, archive) {
   if (id === "7z" || id === "rar" || id === "cab" || id === "iso" || id === "rpm") {
     return "unsupported_format";
   }
-  if (["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "lz4"].indexOf(id) !== -1) {
-    return "codec_unavailable";
-  }
   return "";
+}
+
+var DRIVE_ARCHIVE_SERVER_FORMATS = ["gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst", "lz4", "tlz4"];
+
+function driveArchiveMergeServerSummary(metadata, context) {
+  if (!metadata || !metadata.format || !context || !context.path) return Promise.resolve(metadata);
+  var id = String(metadata.format.id || "");
+  if (DRIVE_ARCHIVE_SERVER_FORMATS.indexOf(id) === -1) return Promise.resolve(metadata);
+  var api = window.DriveArchiveApi;
+  var ui = window.DriveArchiveUi;
+  if (!api || !ui || typeof ui.serverArchiveSummary !== "function") return Promise.resolve(metadata);
+  return api.list(context.path, { bucket: context.bucket }).then(function (summary) {
+    return ui.serverArchiveSummary(metadata, summary) || metadata;
+  }, function () {
+    return metadata;
+  });
 }
 
 var __driveArchiveBaseNoPreviewInfo = typeof driveFormatNoPreviewInfo === "function"

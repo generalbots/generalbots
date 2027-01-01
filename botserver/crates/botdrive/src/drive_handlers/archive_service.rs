@@ -9,9 +9,10 @@ use super::archive_compress::{
     extract_compressed_stream, extract_compressed_tar, list_compressed_stream, list_compressed_tar,
 };
 use super::archive_cpio::{extract_cpio_entries, list_cpio};
-use super::archive_format::{detect_format, format_matrix, unsupported_summary, ArchiveKind};
+use super::archive_format::{detect_format, format_matrix, ArchiveKind};
 use super::archive_tar::{extract_tar_entries, list_tar};
 use super::archive_types::*;
+use super::archive_unsupported::{unsupported_issue, unsupported_summary};
 use super::archive_zip::{create_zip, extract_zip_entries, list_zip};
 
 pub(crate) fn summarize(file_name: &str, data: &[u8]) -> ArchiveSummary {
@@ -58,11 +59,7 @@ pub(crate) fn extract_entries(
 ) -> ArchiveResult<Vec<ExtractedEntry>> {
     let spec = detect_format(file_name, data);
     if !spec.can_extract {
-        let reason = spec.reason.unwrap_or("unsupported_format");
-        return Err(ArchiveIssue::new(
-            reason,
-            format!("{} cannot be extracted in Drive", spec.name),
-        ));
+        return Err(unsupported_issue(spec, data));
     }
     match spec.kind {
         ArchiveKind::Zip => extract_zip_entries(data, selected),
@@ -73,10 +70,7 @@ pub(crate) fn extract_entries(
             extract_compressed_stream(file_name, spec, codec, data, selected)
         }
         ArchiveKind::CompressedTar(codec) => extract_compressed_tar(codec, data, selected),
-        ArchiveKind::Unsupported => Err(ArchiveIssue::new(
-            "unsupported_format",
-            "Archive format is not supported",
-        )),
+        ArchiveKind::Unsupported => Err(unsupported_issue(spec, data)),
     }
 }
 

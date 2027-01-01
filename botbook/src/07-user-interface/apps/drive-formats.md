@@ -29,8 +29,8 @@ runs an external program.
 | `video` / `audio` | Native browser media element for the listed media types. Codec, duration and other facts depend on format headers and browser support. |
 | `text` / `rich-text` | Bounded text display. CSV and JSON have richer renderers, Markdown is rendered, and code/config/log text is displayed as text. This is not execution or semantic validation of source/config files. |
 | `office` | Office preview path for DOCX, XLS/XLSX/ODS and PPTX. Rendering depends on the Office preview service/library being available. Legacy DOC/PPT, ODT/ODP and Apple Pages/Numbers/Key are metadata-only. |
-| `archive-list` | ZIP central-directory listing without decompressing entries. TAR and AR-family listing. EPUB, JAR, WAR and APK use ZIP-like entry listing. The listing displays entry names and sizes. Entry actions may include preview, download and guarded extraction. |
-| `archive-metadata` | Metadata card only. This renderer does not provide archive entry listing or extraction. |
+| `archive-list` | ZIP central-directory listing plus server-backed listing for TAR, AR-family, CPIO, compressed single streams and compressed TARs. EPUB, JAR, WAR and APK use ZIP-like entry listing. The listing displays entry names and sizes. Entry actions may include preview, download and guarded extraction. |
+| `archive-metadata` | Metadata card only. This renderer does not provide archive entry listing or extraction (used by formats such as 7z, RAR, CAB and RPM that do not have a bounded reader). |
 | `metadata` | Metadata card only. No full-content renderer. |
 
 ## Archive support
@@ -45,17 +45,22 @@ the current extractor does not parse that fact for the format.
 | TAR | Entry listing and bounded entry facts | Scan is bounded. No decompression. |
 | AR, DEB | Entry listing and entry sizes/names where parseable | No package installation or execution. |
 | JAR, WAR, APK, EPUB | ZIP-like entry listing and archive facts | Contents are not rendered as a document or application. |
-| GZ, TGZ | Header/container metadata. A gzip member may expose limited embedded TAR facts | No general decompression. Entry counts and names are unavailable when the payload cannot be safely inspected. |
-| 7Z, RAR | Format identity and metadata status. Parser-specific limited facts | No general entry listing. Do not infer entry count, names or sizes from the registry field declaration alone. |
-| BZ2, TBZ2, XZ, TXZ, ZST, LZ4, CAB, CPIO, RPM | Format identity and limited header/container facts such as compressed size/version when recognized | No general decompression or entry listing. Entry count and uncompressed size are generally unavailable. |
+| GZ, TGZ | Server-backed listing and extraction. Single-stream GZ derives one entry name; TGZ lists the TAR entries | Bounded decode capped by ratio/entry/total budgets; traversal/symlink TAR entries are refused. |
+| BZ2, TBZ2 | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded bzip2 decode; same TAR path safety and budgets. |
+| XZ, TXZ | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded XZ decode with a decoder-memory cap; same TAR path safety and budgets. |
+| ZST, TZST/TAR.ZST | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded zstd decode with a window-log cap; same TAR path safety and budgets. |
+| LZ4, TAR.LZ4 | Server-backed listing and extraction (single derived entry or TAR entries) | Bounded LZ4 frame decode; same TAR path safety and budgets. |
+| 7Z, RAR/RAR5 | Format identity and metadata status. Encrypted headers are reported with `encrypted_archive`; multi-volume names with `multi_volume_archive` | No general entry listing or extraction; typed `unsupported_format` reason. Do not infer entry count, names or sizes from the registry field declaration alone. |
+| CAB, CPIO, RPM | CPIO has server-backed listing/extraction; CAB and RPM expose format identity and limited header facts | CPIO uses bounded path-safe extraction; CAB/RPM return typed unsupported reasons. |
 | ISO | Disk-image identity and limited volume facts when found | Not an archive listing. No mount or extraction. |
 | DMG | Disk-image/footer facts when available | No mount or content listing. |
 
-The sibling archive workflow adds guarded listing/extraction for supported
-formats. It does not make every registry archive renderer listable. Encrypted,
-truncated, corrupt and unsupported cases may return explicit status/reason
-codes and partial facts. Metadata failure does not imply the file is safe or
-valid.
+The server archive workflow provides guarded listing/extraction for the supported
+formats above, including compressed single streams and compressed TARs. It does
+not make every registry archive renderer listable: 7z/RAR and CAB/ISO/RPM keep
+explicit typed reasons. Encrypted, truncated, corrupt and unsupported cases may
+return explicit status/reason codes and partial facts. Metadata failure does not
+imply the file is safe or valid.
 
 ## Catalogued formats
 
@@ -64,7 +69,7 @@ renderer paths above. Metadata-only entries still receive the format card.
 
 | Family | Catalogued formats (extensions) | Full-content preview class |
 | --- | --- | --- |
-| Archives / packages | ZIP (`zip`), TAR (`tar`), AR (`ar`), DEB (`deb`), JAR (`jar`), WAR (`war`), EPUB (`epub`), APK (`apk`). Metadata-only: 7Z, RAR, GZ/TGZ, BZ2/TBZ2, XZ/TXZ, ZST, LZ4, CAB, ISO, CPIO, RPM | Entry listing for listed formats. Otherwise metadata only. EPUB/APK listing does not render contents. |
+| Archives / packages | ZIP (`zip`), TAR (`tar`), AR (`ar`), DEB (`deb`), JAR (`jar`), WAR (`war`), EPUB (`epub`), APK (`apk`), GZ/TGZ, BZ2/TBZ2, XZ/TXZ, ZST/TAR.ZST, LZ4/TAR.LZ4, CPIO. Metadata-only: 7Z, RAR, CAB, ISO, RPM | Entry listing for listed formats; compressed streams/TARs use server-backed listing/extraction. EPUB/APK listing does not render contents. |
 | Documents | DOC, DOCX, ODT, RTF, PDF, EPUB, Pages | PDF, RTF, EPUB listing, DOCX Office path. DOC/ODT/Pages metadata only |
 | Spreadsheets | XLS, XLSX, ODS, CSV, TSV, Numbers | XLS/XLSX/ODS Office path. CSV/TSV text/table. Numbers metadata only |
 | Presentations | PPT, PPTX, ODP, Key | PPTX Office path. PPT/ODP/Key metadata only |
