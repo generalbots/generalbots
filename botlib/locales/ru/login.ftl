@@ -177,6 +177,11 @@ login-pair-error-invalid = Этот код сопряжения недейств
 login-pair-error-expired = Срок действия кода сопряжения истёк. Создайте новый на устройстве, где вы вошли.
 login-pair-error-unavailable = Сопряжение сейчас недоступно.
 login-pair-error-failed = Не удалось сопрячь это устройство. Попробуйте снова.
+login-pair-error-denied = Запрос на сопряжение отклонён. Создайте новый код на устройстве, где вы вошли.
+login-pair-error-cancelled = Запрос на сопряжение отменён. Создайте новый код на устройстве, где вы вошли.
+login-pair-error-not-approved = Этот запрос на сопряжение всё ещё ожидает подтверждения на устройстве, где вы вошли.
+login-pair-error-invalid-state = Этот запрос на сопряжение больше не активен.
+login-pair-error-cross-origin = Подтвердите сопряжение на странице входа General Bots.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Продолжить через Google

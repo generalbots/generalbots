@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = デバイスをペアリングしました。も�
 settings-pair-device-error = ペアリングコードを生成できませんでした: { $error }
 settings-pair-device-unavailable = 現在ペアリングを利用できません。
 settings-pair-device-qr-alt = デバイスをペアリングする QR コード
+settings-pair-device-cancel = 要求をキャンセル
+settings-pair-device-approved = 要求が承認されました。もう一方のデバイスを待っています。
+settings-pair-device-denied = ペアリング要求が拒否されました。
+settings-pair-device-cancelled = ペアリング要求がキャンセルされました。
+settings-pair-device-request-device = 要求元デバイス: { $device }
+settings-pair-device-purpose = 目的: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = アプリの権限

@@ -177,6 +177,11 @@ login-pair-error-invalid = Este código de pareamento é inválido ou já foi us
 login-pair-error-expired = Este código de pareamento expirou. Gere um novo no dispositivo conectado.
 login-pair-error-unavailable = O pareamento não está disponível agora.
 login-pair-error-failed = Não foi possível parear este dispositivo. Tente novamente.
+login-pair-error-denied = Esta solicitação de pareamento foi negada. Gere um novo código no dispositivo conectado.
+login-pair-error-cancelled = Esta solicitação de pareamento foi cancelada. Gere um novo código no dispositivo conectado.
+login-pair-error-not-approved = Esta solicitação de pareamento ainda aguarda aprovação no dispositivo conectado.
+login-pair-error-invalid-state = Esta solicitação de pareamento não está mais ativa.
+login-pair-error-cross-origin = Confirme este pareamento na página de login do General Bots.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Continuar com Google

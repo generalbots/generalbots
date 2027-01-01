@@ -177,6 +177,11 @@ login-pair-error-invalid = Este código de emparejamiento no es válido o ya se 
 login-pair-error-expired = Este código de emparejamiento expiró. Genera uno nuevo desde tu dispositivo con sesión iniciada.
 login-pair-error-unavailable = El emparejamiento no está disponible ahora.
 login-pair-error-failed = No se pudo emparejar este dispositivo. Inténtalo de nuevo.
+login-pair-error-denied = Esta solicitud de emparejamiento fue denegada. Genera un código nuevo en tu dispositivo con sesión iniciada.
+login-pair-error-cancelled = Esta solicitud de emparejamiento fue cancelada. Genera un código nuevo en tu dispositivo con sesión iniciada.
+login-pair-error-not-approved = Esta solicitud de emparejamiento aún espera aprobación en tu dispositivo con sesión iniciada.
+login-pair-error-invalid-state = Esta solicitud de emparejamiento ya no está activa.
+login-pair-error-cross-origin = Confirma este emparejamiento desde la página de inicio de sesión de General Bots.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Continuar con Google

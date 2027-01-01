@@ -49,6 +49,9 @@ pub fn resolve_token_user(token: &str) -> Option<SessionUserData> {
     if token.is_empty() {
         return None;
     }
+    if !device_login_token_active(token) {
+        return None;
+    }
     if let Some(user) = SESSION_CACHE
         .try_read()
         .ok()
@@ -162,6 +165,9 @@ pub(super) fn resolve_cloud_bearer(token: &str) -> Option<SessionUserData> {
     EXTERNAL_TOKEN_VERIFIER.get().and_then(|f| f(token))
 }
 pub fn session_from_persisted(token: &str) -> Option<SessionUserData> {
+    if !device_login_token_active(token) {
+        return None;
+    }
     if let Some(user) = session_from_login_sessions(token) {
         return Some(user);
     }

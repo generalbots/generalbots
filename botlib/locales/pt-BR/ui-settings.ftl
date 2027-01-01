@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Dispositivo pareado. O outro dispositivo já est�
 settings-pair-device-error = Não foi possível gerar um código de pareamento: { $error }
 settings-pair-device-unavailable = O pareamento não está disponível agora.
 settings-pair-device-qr-alt = Código QR para parear um dispositivo
+settings-pair-device-cancel = Cancelar solicitação
+settings-pair-device-approved = Solicitação aprovada. Aguardando o outro dispositivo.
+settings-pair-device-denied = Solicitação de pareamento negada.
+settings-pair-device-cancelled = Solicitação de pareamento cancelada.
+settings-pair-device-request-device = Dispositivo solicitante: { $device }
+settings-pair-device-purpose = Finalidade: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = Permissões de apps

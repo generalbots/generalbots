@@ -177,6 +177,11 @@ login-pair-error-invalid = Questo codice di abbinamento non è valido o è già 
 login-pair-error-expired = Questo codice di abbinamento è scaduto. Generane uno nuovo dal tuo dispositivo connesso.
 login-pair-error-unavailable = L’abbinamento non è disponibile in questo momento.
 login-pair-error-failed = Impossibile abbinare questo dispositivo. Riprova.
+login-pair-error-denied = Questa richiesta di abbinamento è stata negata. Genera un nuovo codice sul dispositivo connesso.
+login-pair-error-cancelled = Questa richiesta di abbinamento è stata annullata. Genera un nuovo codice sul dispositivo connesso.
+login-pair-error-not-approved = Questa richiesta di abbinamento è ancora in attesa di approvazione sul dispositivo connesso.
+login-pair-error-invalid-state = Questa richiesta di abbinamento non è più attiva.
+login-pair-error-cross-origin = Conferma questo abbinamento dalla pagina di accesso di General Bots.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Continua con Google

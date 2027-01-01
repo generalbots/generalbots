@@ -177,6 +177,11 @@ login-pair-error-invalid = Ce code d’appairage est invalide ou déjà utilisé
 login-pair-error-expired = Ce code d’appairage a expiré. Générez-en un nouveau depuis votre appareil connecté.
 login-pair-error-unavailable = L’appairage est indisponible pour le moment.
 login-pair-error-failed = Impossible d’appairer cet appareil. Réessayez.
+login-pair-error-denied = Cette demande d’appairage a été refusée. Générez un nouveau code sur votre appareil connecté.
+login-pair-error-cancelled = Cette demande d’appairage a été annulée. Générez un nouveau code sur votre appareil connecté.
+login-pair-error-not-approved = Cette demande d’appairage attend encore l’approbation sur votre appareil connecté.
+login-pair-error-invalid-state = Cette demande d’appairage n’est plus active.
+login-pair-error-cross-origin = Confirmez cet appairage depuis la page de connexion General Bots.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Continuer avec Google

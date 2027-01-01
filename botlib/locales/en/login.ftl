@@ -177,6 +177,11 @@ login-pair-error-invalid = This pairing code is invalid or already used.
 login-pair-error-expired = This pairing code expired. Generate a new one from your signed-in device.
 login-pair-error-unavailable = Pairing is unavailable right now.
 login-pair-error-failed = Could not pair this device. Try again.
+login-pair-error-denied = This pairing request was denied. Generate a new code on your signed-in device.
+login-pair-error-cancelled = This pairing request was cancelled. Generate a new code on your signed-in device.
+login-pair-error-not-approved = This pairing request is still waiting for approval on your signed-in device.
+login-pair-error-invalid-state = This pairing request is no longer active.
+login-pair-error-cross-origin = Confirm this pairing from the General Bots login page.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Continue with Google

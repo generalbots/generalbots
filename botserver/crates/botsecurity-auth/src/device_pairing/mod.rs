@@ -1,30 +1,59 @@
-//! Short-lived pairing codes generated from an already signed-in page (#4638).
+//! Short-lived device pairing primitives (#4638).
 //!
-//! Two flows share the same single-use code store:
-//! * `Login` lets a signed-in page authorize another browser/device to sign in.
-//! * `FreeAi` lets a signed-in page pair the browser extension (Free AI router).
+//! * `Login` authorizes another browser/device to sign in.
+//! * `FreeAi` pairs the browser extension with the Free AI relay.
 //!
-//! Only the normalized code is kept in memory; it is consumed on first claim,
-//! expires after [`CODE_TTL_SECS`] and each person holds at most one active code
-//! per purpose. The deterministic fixture lives in [`fixture`].
+//! Production requests, paired-device grants and scoped tokens are persisted in
+//! PostgreSQL by the server (`auth_device_pairings` / `auth_device_grants`).
+//! Only SHA-256 digests of pairing codes and bearer tokens are stored. The
+//! in-memory [`PairingStore`] below exists only for deterministic fixture
+//! tests; HTTP handlers use the durable PostgreSQL store.
 
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 pub mod fixture;
+mod grants;
 pub mod postgres;
+mod requests;
 
 pub use postgres::{
-    active_pairing, cancel_pairings, claim_pairing, create_pairing, deny_pairing, grant_is_revoked,
-    hash_pairing_code, hash_token, list_grants, record_grant, revoke_grant, revoke_grants,
-    touch_grant, ActivePairing, DeviceGrant, IssuedPairing,
+    active_pairing, active_request, approve_request, cancel_pairings, cancel_request, claim_pairing,
+    claim_request, cleanup_expired, create_pairing, create_request, deny_pairing, deny_request,
+    grant_is_revoked, hash_code, hash_pairing_code, hash_secret, hash_token, issue_login_token,
+    issue_relay_tokens, issue_token, latest_request, list_grants, record_grant, refresh_relay_tokens,
+    revoke_grant, revoke_grants, touch_grant, validate_relay_token, ActivePairing, DeviceGrant,
+    IssuedPairing, IssuedToken, PairingRequestRow, RelayTokens, ValidatedToken,
 };
 
 /// Pairing codes live for ten minutes.
 pub const CODE_TTL_SECS: i64 = 10 * 60;
+
+/// Free AI relay access token lifetime (one hour, refreshed separately).
+pub const RELAY_TOKEN_TTL_SECS: i64 = 60 * 60;
+
+/// Free AI relay refresh token lifetime (30 days, rotated on use).
+pub const RELAY_REFRESH_TTL_SECS: i64 = 30 * 24 * 60 * 60;
+
+/// Login device-scoped suite token lifetime.
+pub const LOGIN_DEVICE_TOKEN_TTL_SECS: i64 = 24 * 60 * 60;
+
+/// Scope stored on device-bound login tokens.
+pub const SCOPE_LOGIN: &str = "login";
+/// Scope stored on Free AI relay access tokens.
+pub const SCOPE_RELAY: &str = "free-ai-relay";
+/// Scope stored on Free AI relay refresh tokens.
+pub const SCOPE_RELAY_REFRESH: &str = "free-ai-refresh";
+
+/// Prefix of device-scoped login suite tokens.
+pub const LOGIN_TOKEN_PREFIX: &str = "gb_dev_";
+/// Prefix of Free AI relay access tokens.
+pub const RELAY_TOKEN_PREFIX: &str = "gb_relay_";
+/// Prefix of Free AI relay refresh tokens.
+pub const RELAY_REFRESH_PREFIX: &str = "gb_relay_refresh_";
 
 /// Current wall-clock second used by the process-wide store.
 pub fn now() -> i64 {
@@ -73,19 +102,118 @@ impl PairingCode {
     }
 }
 
-/// Identity authorized by a redeemed pairing code.
+/// Identity authorized by a redeemed pairing code (fixture store).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClaimedPairing {
     pub user_id: Uuid,
     pub kind: PairingKind,
 }
 
-/// Why a code could not be claimed.
+/// Explicit lifecycle state of a durable device request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PairingState {
+    Pending,
+    Approved,
+    Denied,
+    Cancelled,
+    Claimed,
+    Expired,
+}
+
+impl PairingState {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Approved => "approved",
+            Self::Denied => "denied",
+            Self::Cancelled => "cancelled",
+            Self::Claimed => "claimed",
+            Self::Expired => "expired",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim() {
+            "pending" => Some(Self::Pending),
+            "approved" => Some(Self::Approved),
+            "denied" => Some(Self::Denied),
+            "cancelled" => Some(Self::Cancelled),
+            "claimed" | "consumed" => Some(Self::Claimed),
+            "expired" => Some(Self::Expired),
+            _ => None,
+        }
+    }
+
+    pub const fn is_terminal(self) -> bool {
+        matches!(
+            self,
+            Self::Denied | Self::Cancelled | Self::Claimed | Self::Expired
+        )
+    }
+
+    pub const fn is_claimable(self) -> bool {
+        matches!(self, Self::Approved)
+    }
+}
+
+/// Device metadata captured when a request is created, approved or claimed.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DeviceMetadata {
+    pub device_name: String,
+    pub platform: String,
+    pub user_agent: String,
+    pub ip_address: String,
+}
+
+impl DeviceMetadata {
+    /// Builds bounded metadata from optional client-supplied labels and headers.
+    pub fn new(
+        device_name: Option<&str>,
+        platform: Option<&str>,
+        user_agent: Option<&str>,
+        ip_address: Option<&str>,
+    ) -> Self {
+        Self {
+            device_name: bounded_text(device_name, 120),
+            platform: bounded_text(platform, 120),
+            user_agent: bounded_text(user_agent, 512),
+            ip_address: bounded_text(ip_address, 64),
+        }
+    }
+}
+
+/// Trims and bounds arbitrary metadata to printable characters.
+pub fn bounded_text(value: Option<&str>, max_chars: usize) -> String {
+    let Some(raw) = value else {
+        return String::new();
+    };
+    raw.chars()
+        .filter(|character| !character.is_control())
+        .take(max_chars)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+/// Why a code could not be claimed or transitioned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairingError {
     Invalid,
     Expired,
     Unavailable,
+    Denied,
+    Cancelled,
+    NotApproved,
+    AlreadyUsed,
+    InvalidTransition,
+    CrossOrigin,
+}
+
+impl From<diesel::result::Error> for PairingError {
+    fn from(_error: diesel::result::Error) -> Self {
+        Self::Unavailable
+    }
 }
 
 impl PairingError {
@@ -95,6 +223,12 @@ impl PairingError {
             Self::Invalid => "pairing-invalid-code",
             Self::Expired => "pairing-code-expired",
             Self::Unavailable => "pairing-unavailable",
+            Self::Denied => "pairing-request-denied",
+            Self::Cancelled => "pairing-request-cancelled",
+            Self::NotApproved => "pairing-not-approved",
+            Self::AlreadyUsed => "pairing-code-used",
+            Self::InvalidTransition => "pairing-invalid-state",
+            Self::CrossOrigin => "pairing-cross-origin",
         }
     }
 }
@@ -134,10 +268,43 @@ pub fn format_code(normalized: &str) -> String {
     parts.join("-")
 }
 
-fn generated_code() -> String {
+/// SHA-256 hex digest used for pairing codes and bearer tokens at rest.
+pub fn hash_secret(value: &str) -> String {
+    format!("{:x}", Sha256::digest(value.as_bytes()))
+}
+
+/// Hashes a normalized pairing code for lookup/storage.
+pub fn hash_code(value: &str) -> String {
+    hash_secret(&normalize_code(value))
+}
+
+/// Validates the canonical 12-character pairing code shape.
+pub fn is_valid_code_shape(value: &str) -> bool {
+    let normalized = normalize_code(value);
+    normalized.len() == 12 && normalized.chars().all(|character| character.is_ascii_alphanumeric())
+}
+
+/// Generates a fresh formatted pairing code (12 unambiguous alphanumerics).
+pub fn generated_code() -> String {
     let raw = Uuid::new_v4().simple().to_string().to_ascii_uppercase();
     let short: String = raw.chars().take(12).collect();
     format_code(&short)
+}
+
+/// Generates a scoped bearer token with the prefix for its scope.
+pub fn generate_scoped_token(scope: &str) -> String {
+    let prefix = match scope {
+        SCOPE_LOGIN => LOGIN_TOKEN_PREFIX,
+        SCOPE_RELAY => RELAY_TOKEN_PREFIX,
+        SCOPE_RELAY_REFRESH => RELAY_REFRESH_PREFIX,
+        _ => "gb_token_",
+    };
+    format!("{prefix}{}_{}", Uuid::new_v4(), now())
+}
+
+/// True when the token carries the device-scoped login prefix.
+pub fn is_login_device_token(token: &str) -> bool {
+    token.starts_with(LOGIN_TOKEN_PREFIX)
 }
 
 impl PairingStore {
@@ -271,52 +438,10 @@ impl PairingStore {
     }
 }
 
-static STORE: LazyLock<Mutex<PairingStore>> = LazyLock::new(|| Mutex::new(PairingStore::default()));
-
-/// Creates a code in the process-wide store using the current clock.
-pub fn create_pairing_code(
-    user_id: Uuid,
-    kind: PairingKind,
-) -> Result<PairingCode, PairingError> {
-    let mut store = STORE.lock().map_err(|_| PairingError::Unavailable)?;
-    Ok(store.create(user_id, kind, now()))
-}
-
-/// Returns the active code in the process-wide store.
-pub fn active_pairing_code(user_id: Uuid, kind: PairingKind) -> Option<PairingCode> {
-    let mut store = STORE.lock().ok()?;
-    store.active(user_id, kind, now())
-}
-
-/// Redeems a code from the process-wide store.
-pub fn claim_pairing_code(
-    code: &str,
-    expected_kind: PairingKind,
-) -> Result<ClaimedPairing, PairingError> {
-    let mut store = STORE.lock().map_err(|_| PairingError::Unavailable)?;
-    store.claim(code, expected_kind, now())
-}
-
-/// Clears one purpose for a person in the process-wide store.
-pub fn clear_pairing_for_user(user_id: Uuid, kind: PairingKind) {
-    if let Ok(mut store) = STORE.lock() {
-        store.clear(user_id, kind);
-    }
-}
-
-/// Clears every purpose for a person in the process-wide store.
-pub fn clear_all_pairings_for_user(user_id: Uuid) {
-    if let Ok(mut store) = STORE.lock() {
-        store.clear_all(user_id);
-    }
-}
-
-/// Seeds the committed deterministic fixture into the process-wide store.
+/// Seeds the committed deterministic fixture into a caller-owned fixture store.
 pub fn seed_fixture() -> Result<fixture::FixtureSeedReport, String> {
     let parsed = fixture::load_fixture()?;
-    let mut store = STORE
-        .lock()
-        .map_err(|_| "pairing store unavailable".to_string())?;
+    let mut store = PairingStore::default();
     fixture::seed_fixture_in(&mut store, &parsed)
 }
 

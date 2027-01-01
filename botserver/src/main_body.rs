@@ -410,6 +410,9 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
         );
         let session_pool = app_state.conn.clone();
         botsecurity_core::set_session_cache_lookup(Box::new(move |token: &str| {
+            if !botcoredirectory::auth_routes::device_login_token_active(token) {
+                return None;
+            }
             let cache = botcoredirectory::auth_routes::SESSION_CACHE
                 .try_read()
                 .ok()?;
@@ -526,6 +529,7 @@ pub(super) async fn boot(args: Vec<String>) -> std::io::Result<()> {
     }
 
     crate::main_module::init_task_scheduler(&app_state);
+    crate::main_module::routes::pairing_maintenance::spawn_cleanup_task(app_state.clone());
     crate::main_module::init_tasks::init_drive_sync_scheduler();
     crate::main_module::init_tasks::init_social_post_drainer(&app_state);
 

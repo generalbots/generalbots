@@ -193,6 +193,9 @@ pub async fn handle_suite_sso(
         if !query.token.starts_with("gb_") {
             return Ok(redirect_to_login("invalid_token"));
         }
+        if !botcoredirectory::auth_routes::device_login_token_active(&query.token) {
+            return Ok(redirect_to_login("invalid_token"));
+        }
         let valid = {
             let cache = SESSION_CACHE.read().await;
             match cache.get(&query.token) {

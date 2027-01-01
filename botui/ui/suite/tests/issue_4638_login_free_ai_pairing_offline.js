@@ -228,7 +228,13 @@ assert.ok(!/localStorage\.setItem/.test(pairingSettingsJs), "settings pairing st
 
 // 6b. Durable PostgreSQL pairing state and paired-device revocation.
 const migrationUp = read("botserver/migrations/7.2.6-auth-device-pairings/up.sql");
+const migrationTokens = read("botserver/migrations/7.2.6-auth-device-pairings-tokens/up.sql");
 const pgPairing = read("botserver/crates/botsecurity-auth/src/device_pairing/postgres.rs");
+const pgRequests = read("botserver/crates/botsecurity-auth/src/device_pairing/requests.rs");
+const pgGrants = read("botserver/crates/botsecurity-auth/src/device_pairing/grants.rs");
+const postgresContract = pgPairing + "\n" + pgGrants;
+const deviceTokens = read("botserver/crates/botcoredirectory/src/auth_routes/device_tokens.rs");
+const mainBody = read("botserver/src/main_body.rs");
 assert.ok(pairingMod.includes("pub mod postgres"));
 assert.ok(pairingMod.includes("hash_pairing_code") && pairingMod.includes("grant_is_revoked"));
 assert.ok(migrationUp.includes("auth_device_pairings") && migrationUp.includes("auth_device_grants"));
@@ -236,33 +242,47 @@ assert.ok(migrationUp.includes("code_hash VARCHAR(64) NOT NULL UNIQUE"));
 assert.ok(migrationUp.includes("token_hash VARCHAR(64) NOT NULL UNIQUE"));
 assert.ok(migrationUp.includes("revoked_at TIMESTAMPTZ NULL"));
 assert.ok(migrationUp.includes("WHERE status = 'pending'"), "single pending request per user/purpose");
+assert.ok(migrationTokens.includes("refresh_token_hash VARCHAR(64) NULL"));
+assert.ok(migrationTokens.includes("device_platform VARCHAR(120)"));
+assert.ok(!fs.existsSync(path.join(ROOT, "botserver/migrations/7.2.6-device-pairing")), "single canonical pairing schema only");
 assert.ok(pgPairing.includes("Sha256::digest") && pgPairing.includes("hash_token"));
-assert.ok(pgPairing.includes("grant_is_revoked") && pgPairing.includes("revoke_grant"));
-assert.ok(pgPairing.includes("list_grants") && pgPairing.includes("record_grant"));
-assert.ok(pgPairing.includes("FOR UPDATE") === false, "atomic UPDATE claim avoids read/write race");
-assert.ok(pgPairing.includes("status = 'consumed'") && pgPairing.includes("expires_at > NOW()"));
+assert.ok(postgresContract.includes("grant_is_revoked") && postgresContract.includes("revoke_grant"));
+assert.ok(postgresContract.includes("list_grants") && postgresContract.includes("record_grant"));
+assert.ok(pgRequests.includes("FOR UPDATE"), "single-use transitions lock the request row");
+assert.ok(pgRequests.includes("status = 'claimed'") && pgRequests.includes("expires_at > NOW()") || pgRequests.includes("row.expires_at <= Utc::now()"));
 assert.ok(!/create_pairing_code\(|active_pairing_code\(|claim_pairing_code\(/.test(freeRs),
   "free AI routes use the durable store, not the process-local store");
 assert.ok(!/create_pairing_code\(|active_pairing_code\(|claim_pairing_code\(/.test(loginPairRs),
   "login routes use the durable store, not the process-local store");
-assert.ok(loginPairRs.includes("pair_deny") && loginPairRs.includes("pair_devices") && loginPairRs.includes("pair_revoke"));
+assert.ok(loginPairRs.includes("pair_deny") && loginPairRs.includes("list_devices") && loginPairRs.includes("revoke_device"));
 assert.ok(loginPairRs.includes("/api/auth/pair/deny") || aiAccountsRs.includes("/api/auth/pair/deny"));
-assert.ok(aiAccountsRs.includes("/api/auth/pair/devices") && aiAccountsRs.includes(":grant_id/revoke"));
-assert.ok(freeRs.includes("record_grant") && freeRs.includes("device_label"));
-assert.ok(loginPairRs.includes("record_grant") && loginPairRs.includes("device_label"));
+assert.ok(aiAccountsRs.includes("/api/auth/devices") && aiAccountsRs.includes("/api/auth/pair/devices"));
+assert.ok(aiAccountsRs.includes('"/api/ai-accounts/free/pair/refresh"'));
+assert.ok(freeRs.includes("issue_relay_tokens") && freeRs.includes("pair_free_refresh"));
+assert.ok(loginPairRs.includes("issue_login_token") && loginPairRs.includes("device_label"));
+assert.ok(deviceTokens.includes("device_login_token_active") && deviceTokens.includes("gb_dev_"));
+assert.ok(mainBody.includes("device_login_token_active"));
 const freeRouterWs = read("botserver/src/main_module/routes/free_router_ws.rs");
-assert.ok(freeRouterWs.includes("grant_is_revoked") && freeRouterWs.includes("touch_grant"));
-assert.ok(freeRouterWs.includes("paired device was revoked"));
+assert.ok(freeRouterWs.includes("validate_relay_token") && freeRouterWs.includes("touch_grant"));
+assert.ok(freeRouterWs.includes("device-revoked") && freeRouterWs.includes("revocation_check"));
+assert.ok(!freeRouterWs.includes("resolve_token_user"), "/ws/free-router accepts only scoped relay tokens");
+const pluginRouter = read("botplugin/llm-router.js");
+assert.ok(pluginRouter.includes("/api/ai-accounts/free/pair/refresh"));
+assert.ok(pluginRouter.includes("refreshAuthToken") && pluginRouter.includes("authTokenExpiresAt"));
+assert.ok(pluginRouter.includes("device-revoked") && pluginRouter.includes("refreshToken"));
 assert.ok(publicRoutes.includes('routes.credential(Method::POST, "/api/auth/pair/deny")'));
 assert.ok(rbacPublic.includes('RoutePermission::new("/api/auth/pair/deny", "POST", "").with_anonymous(true)'));
+assert.ok(publicRoutes.includes('routes.credential(Method::POST, "/api/ai-accounts/free/pair/refresh")'));
 assert.ok(csrfConfig.includes('"/api/auth/pair/deny".into()'));
+assert.ok(csrfConfig.includes('"/api/ai-accounts/free/pair/refresh".into()'));
 assert.ok(securityPartial.includes('id="settings-pair-devices"'));
 assert.ok(pairingSettingsJs.includes("/api/auth/pair/devices"));
 assert.ok(pairingSettingsJs.includes("/revoke"));
 assert.ok(pairingSettingsJs.includes("data-pair-device-revoke"));
 assert.ok(pairingSettingsJs.includes("loadDevices") && pairingSettingsJs.includes("revokeDevice"));
 assert.ok(pairJs.includes("/api/auth/pair/deny"));
-assert.ok(pairJs.includes("device_label"));
+assert.ok(pairJs.includes("device_label") && pairJs.includes("device_name") && pairJs.includes("platform"));
+assert.ok(pairJs.includes("pairing-request-denied") && pairJs.includes("pairing-cross-origin"));
 for (const locale of LOCALES) {
   const settingsCatalog = read(`botlib/locales/${locale}/ui-settings.ftl`);
   for (const key of [

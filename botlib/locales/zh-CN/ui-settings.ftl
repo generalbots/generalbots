@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = 设备已配对。另一台设备现已登录。
 settings-pair-device-error = 无法生成配对码：{ $error }
 settings-pair-device-unavailable = 配对当前不可用。
 settings-pair-device-qr-alt = 用于配对设备的二维码
+settings-pair-device-cancel = 取消请求
+settings-pair-device-approved = 请求已批准。正在等待另一台设备。
+settings-pair-device-denied = 配对请求已被拒绝。
+settings-pair-device-cancelled = 配对请求已取消。
+settings-pair-device-request-device = 请求设备：{ $device }
+settings-pair-device-purpose = 用途：{ $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = 应用权限

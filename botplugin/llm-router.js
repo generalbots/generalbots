@@ -8,6 +8,7 @@
   var socket = null;
   var queue = Promise.resolve();
   var initialized = false;
+  var refreshing = false;
   var status = {
     enabled: false,
     hasProviders: false,
@@ -36,7 +37,9 @@
           serverUrl: "https://api.generalbots.com",
           llmRouterServerUrl: "",
           llmRouterEnabled: true,
-          authToken: ""
+          authToken: "",
+          refreshToken: "",
+          authTokenExpiresAt: 0
         },
         resolve
       );
@@ -785,8 +788,12 @@
       throw new Error(extractError(text) || ("Pairing failed (" + response.status + ")"));
     }
     if (!data.access_token) throw new Error("The server did not return a pairing token.");
+    var parsedExpiry = data.expires_at ? Date.parse(data.expires_at) : NaN;
+    var expiresIn = Number(data.expires_in || 0);
     var patch = {
       authToken: data.access_token,
+      refreshToken: data.refresh_token || "",
+      authTokenExpiresAt: isFinite(parsedExpiry) ? parsedExpiry : (expiresIn > 0 ? Date.now() + expiresIn * 1000 : 0),
       authenticated: true,
       authPending: false
     };
@@ -795,6 +802,40 @@
     updateStatus({ pairedEmail: data.email || "", lastError: "" });
     reconnectNow();
     return data;
+  }
+
+  async function refreshAuthToken(server, refreshToken) {
+    if (!server || !refreshToken) return null;
+    var response = await fetch(toHttpBase(server) + "/api/ai-accounts/free/pair/refresh", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Authorization: "Bearer free-router-refresh"
+      },
+      body: JSON.stringify({ refresh_token: String(refreshToken) })
+    });
+    var text = await response.text();
+    var data;
+    try { data = JSON.parse(text); } catch (error) { data = {}; }
+    if (!response.ok) {
+      throw new Error(extractError(text) || ("Token refresh failed (" + response.status + ")"));
+    }
+    if (!data.access_token) throw new Error("The server did not return a refreshed pairing token.");
+    var parsedExpiry = data.expires_at ? Date.parse(data.expires_at) : NaN;
+    var expiresIn = Number(data.expires_in || 0);
+    var patch = {
+      authToken: data.access_token,
+      refreshToken: data.refresh_token || refreshToken,
+      authTokenExpiresAt: isFinite(parsedExpiry) ? parsedExpiry : (expiresIn > 0 ? Date.now() + expiresIn * 1000 : 0)
+    };
+    refreshing = true;
+    try {
+      await new Promise(function (resolve) { chrome.storage.sync.set(patch, resolve); });
+    } finally {
+      refreshing = false;
+    }
+    return patch.authToken;
   }
 
   function clearTimers() {
@@ -823,6 +864,16 @@
     var active = activeProviderEntries(providers);
     var token = String(settings.authToken || "").trim();
     var server = String(settings.llmRouterServerUrl || settings.serverUrl || "").trim();
+    var expiresAt = Number(settings.authTokenExpiresAt || 0);
+    var refreshToken = String(settings.refreshToken || "").trim();
+    if (server && token && refreshToken && expiresAt > 0 && expiresAt <= Date.now() + 60000) {
+      try {
+        token = String((await refreshAuthToken(server, refreshToken)) || token);
+      } catch (error) {
+        updateStatus({ connected: false, linked: false, lastError: error && error.message ? error.message : "Pairing expired. Pair the extension again." });
+        return;
+      }
+    }
     updateStatus({
       enabled: settings.llmRouterEnabled !== false,
       hasProviders: active.length > 0,
@@ -883,6 +934,9 @@
           updateStatus({ hasProviders: false, activeProviders: [], linked: false, connected: false });
           try { ws.close(); } catch (error) { /* already closed */ }
         });
+      } else if (frame.type === "error" && frame.error === "device-revoked") {
+        updateStatus({ connected: false, linked: false, lastError: frame.message || "This device was revoked. Pair the extension again." });
+        try { ws.close(); } catch (error) { /* already closed */ }
       } else if (frame.type === "ready") {
         updateStatus({ connected: true });
       }
@@ -920,8 +974,9 @@
     chrome.storage.onChanged.addListener(function (changes, area) {
       if (area !== "sync") return;
       if (changes.llmRouterEnabled || changes.llmRouterServerUrl ||
-          changes.serverUrl || changes.authToken) {
-        reconnectNow();
+          changes.serverUrl || changes.authToken ||
+          changes.refreshToken || changes.authTokenExpiresAt) {
+        if (!refreshing) reconnectNow();
       }
     });
     chrome.runtime.onMessage.addListener(function (message, sender, sendResponse) {

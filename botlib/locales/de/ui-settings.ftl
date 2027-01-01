@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Gerät gekoppelt. Das andere Gerät ist jetzt ang
 settings-pair-device-error = Pairing-Code konnte nicht erzeugt werden: { $error }
 settings-pair-device-unavailable = Die Kopplung ist derzeit nicht verfügbar.
 settings-pair-device-qr-alt = QR-Code zum Koppeln eines Geräts
+settings-pair-device-cancel = Anfrage abbrechen
+settings-pair-device-approved = Anfrage bestätigt. Warte auf das andere Gerät.
+settings-pair-device-denied = Kopplungsanfrage abgelehnt.
+settings-pair-device-cancelled = Kopplungsanfrage abgebrochen.
+settings-pair-device-request-device = Anfragendes Gerät: { $device }
+settings-pair-device-purpose = Zweck: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = App-Berechtigungen

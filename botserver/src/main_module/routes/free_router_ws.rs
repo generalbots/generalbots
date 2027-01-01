@@ -1,9 +1,9 @@
 //! `/ws/free-router` — browser extension relay for per-user free AI providers.
 //!
-//! The extension connects with the signed-in suite token (`?access_token=` or
-//! the cookie), sends `hello` with its provider/model catalog and then executes
-//! `request` frames using credentials stored only in the browser. This
-//! handler never sees or stores a provider token.
+//! The extension connects with its Free AI relay-scoped device token
+//! (`?access_token=` or the header/cookie), sends `hello` with its provider/model
+//! catalog and then executes `request` frames using credentials stored only in
+//! the browser. Only active, unrevoked `free-ai` device grants are accepted.
 
 use std::sync::Arc;
 
@@ -22,7 +22,6 @@ use botsecurity_auth::device_pairing;
 
 use crate::core::ai_accounts;
 use crate::llm::free_relay::{self, FreeBridgeInfo};
-use crate::security::user_role::derive_stable_user_uuid;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct FreeRouterQuery {
@@ -62,26 +61,15 @@ fn token_from(headers: &HeaderMap, params: &FreeRouterQuery) -> Option<String> {
         .map(str::to_string)
 }
 
-fn resolve_session(headers: &HeaderMap, params: &FreeRouterQuery) -> Option<(Uuid, String)> {
+fn resolve_user(
+    state: &AppState,
+    headers: &HeaderMap,
+    params: &FreeRouterQuery,
+) -> Option<(Uuid, String)> {
     let token = token_from(headers, params)?;
-    let (raw_id, _roles) =
-        crate::main_module::routes::anonymous_auth::resolve_token_user(&token)?;
-    let user_id = derive_stable_user_uuid(&raw_id);
-    let token_hash = device_pairing::hash_token(&token);
-    Some((user_id, token_hash))
-}
-
-fn session_revoked(state: &AppState, token_hash: &str) -> bool {
-    let Ok(mut conn) = state.conn.get() else {
-        return false;
-    };
-    match device_pairing::grant_is_revoked(&mut conn, token_hash) {
-        Ok(revoked) => revoked,
-        Err(error) => {
-            log::warn!("free router: device revocation lookup failed: {error}");
-            false
-        }
-    }
+    let mut conn = state.conn.get().ok()?;
+    let validated = device_pairing::validate_relay_token(&mut conn, &token).ok()?;
+    Some((validated.user_id, token))
 }
 
 fn bounded(value: Option<&Value>, max: usize) -> Option<String> {
@@ -148,6 +136,13 @@ fn hello_info(frame: &Value) -> FreeBridgeInfo {
     }
 }
 
+fn token_still_valid(state: &AppState, token: &str) -> bool {
+    match state.conn.get() {
+        Ok(mut conn) => device_pairing::validate_relay_token(&mut conn, token).is_ok(),
+        Err(_) => false,
+    }
+}
+
 /// GET /ws/free-router
 pub async fn free_router_ws(
     ws: WebSocketUpgrade,
@@ -155,21 +150,19 @@ pub async fn free_router_ws(
     Query(params): Query<FreeRouterQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let Some((user_id, token_hash)) = resolve_session(&headers, &params) else {
+    let Some((user_id, token)) = resolve_user(&state, &headers, &params) else {
         return (StatusCode::UNAUTHORIZED, "authentication required").into_response();
     };
-    if session_revoked(&state, &token_hash) {
-        return (StatusCode::UNAUTHORIZED, "paired device was revoked").into_response();
-    }
     if let Ok(mut conn) = state.conn.get() {
-        device_pairing::touch_grant(&mut conn, &token_hash);
+        // grant_is_revoked is covered by validate_relay_token; touch keeps last_seen fresh.
+        device_pairing::touch_grant(&mut conn, &device_pairing::hash_token(&token));
     }
     ws.max_message_size(16 * 1024 * 1024)
         .max_frame_size(16 * 1024 * 1024)
-        .on_upgrade(move |socket| serve(socket, state, user_id, token_hash))
+        .on_upgrade(move |socket| serve(socket, state, user_id, token))
 }
 
-async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid, token_hash: String) {
+async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid, token: String) {
     let (mut sender, mut receiver) = socket.split();
     let (out_tx, mut out_rx) = mpsc::unbounded_channel::<String>();
     let writer = tokio::spawn(async move {
@@ -182,88 +175,98 @@ async fn serve(socket: WebSocket, state: Arc<AppState>, user_id: Uuid, token_has
     let conn_id = free_relay::register(user_id, out_tx.clone());
     let _ = out_tx.send(json!({ "type": "ready", "provider": ai_accounts::FREE }).to_string());
     let mut linked = false;
+    let mut revocation_check = tokio::time::interval(std::time::Duration::from_secs(10));
 
-    while let Some(incoming) = receiver.next().await {
-        let Ok(message) = incoming else {
-            break;
-        };
-        if session_revoked(&state, &token_hash) {
-            let _ = out_tx.send(
-                json!({ "type": "unlink", "provider": ai_accounts::FREE, "reason": "revoked" })
-                    .to_string(),
-            );
-            break;
-        }
-        match message {
-            Message::Text(text) => {
-                let Ok(frame) = serde_json::from_str::<Value>(&text) else {
-                    continue;
-                };
-                match frame.get("type").and_then(Value::as_str).unwrap_or_default() {
-                    "ping" => {
-                        let _ = out_tx.send(json!({ "type": "pong" }).to_string());
-                    }
-                    "hello" => {
-                        let catalog = hello_models(&frame);
-                        let info = hello_info(&frame);
-                        free_relay::set_info(user_id, conn_id, info.clone());
-                        let email = info.email.clone().or_else(|| fetch_email(&state, user_id));
-                        if let Err(error) =
-                            ai_accounts::ensure_user(&state.conn, user_id, email.as_deref())
-                        {
-                            log::warn!("free router: ensure_user failed: {error}");
-                        }
-                        if let Err(error) =
-                            ai_accounts::save_router_catalog(&state.conn, user_id, &catalog)
-                        {
-                            log::warn!("free router: save catalog failed: {error}");
-                        }
-                        if let Err(error) = ai_accounts::mark_linked(
-                            &state.conn,
-                            user_id,
-                            ai_accounts::FREE,
-                            email.as_deref(),
-                            info.plan.as_deref().or(Some("free")),
-                            None,
-                            None,
-                        ) {
-                            log::warn!("free router: mark_linked failed: {error}");
-                        } else {
-                            linked = true;
-                        }
-                        let _ = out_tx.send(
-                            json!({
-                                "type": "linked",
-                                "provider": ai_accounts::FREE,
-                                "status": "linked",
-                                "models": catalog,
-                            })
-                            .to_string(),
-                        );
-                    }
-                    "unlink" => {
-                        linked = false;
-                        if let Err(error) = ai_accounts::update_status(
-                            &state.conn,
-                            user_id,
-                            ai_accounts::FREE,
-                            "unlinked",
-                            None,
-                            None,
-                            None,
-                        ) {
-                            log::warn!("free router: unlink failed: {error}");
-                        }
-                        let _ = out_tx.send(
-                            json!({ "type": "unlinked", "provider": ai_accounts::FREE })
-                                .to_string(),
-                        );
-                    }
-                    _ => free_relay::route_frame(user_id, &frame),
+    loop {
+        tokio::select! {
+            _ = revocation_check.tick() => {
+                if !token_still_valid(&state, &token) {
+                    let _ = out_tx.send(
+                        json!({
+                            "type": "error",
+                            "error": "device-revoked",
+                            "message": "This Free AI device token was revoked or expired."
+                        })
+                        .to_string(),
+                    );
+                    break;
                 }
             }
-            Message::Close(_) => break,
-            _ => {}
+            incoming = receiver.next() => {
+                let Some(incoming) = incoming else { break; };
+                let Ok(message) = incoming else { break; };
+                match message {
+                    Message::Text(text) => {
+                        let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+                            continue;
+                        };
+                        match frame.get("type").and_then(Value::as_str).unwrap_or_default() {
+                            "ping" => {
+                                let _ = out_tx.send(json!({ "type": "pong" }).to_string());
+                            }
+                            "hello" => {
+                                let catalog = hello_models(&frame);
+                                let info = hello_info(&frame);
+                                free_relay::set_info(user_id, conn_id, info.clone());
+                                let email = info.email.clone().or_else(|| fetch_email(&state, user_id));
+                                if let Err(error) =
+                                    ai_accounts::ensure_user(&state.conn, user_id, email.as_deref())
+                                {
+                                    log::warn!("free router: ensure_user failed: {error}");
+                                }
+                                if let Err(error) =
+                                    ai_accounts::save_router_catalog(&state.conn, user_id, &catalog)
+                                {
+                                    log::warn!("free router: save catalog failed: {error}");
+                                }
+                                if let Err(error) = ai_accounts::mark_linked(
+                                    &state.conn,
+                                    user_id,
+                                    ai_accounts::FREE,
+                                    email.as_deref(),
+                                    info.plan.as_deref().or(Some("free")),
+                                    None,
+                                    None,
+                                ) {
+                                    log::warn!("free router: mark_linked failed: {error}");
+                                } else {
+                                    linked = true;
+                                }
+                                let _ = out_tx.send(
+                                    json!({
+                                        "type": "linked",
+                                        "provider": ai_accounts::FREE,
+                                        "status": "linked",
+                                        "models": catalog,
+                                    })
+                                    .to_string(),
+                                );
+                            }
+                            "unlink" => {
+                                linked = false;
+                                if let Err(error) = ai_accounts::update_status(
+                                    &state.conn,
+                                    user_id,
+                                    ai_accounts::FREE,
+                                    "unlinked",
+                                    None,
+                                    None,
+                                    None,
+                                ) {
+                                    log::warn!("free router: unlink failed: {error}");
+                                }
+                                let _ = out_tx.send(
+                                    json!({ "type": "unlinked", "provider": ai_accounts::FREE })
+                                        .to_string(),
+                                );
+                            }
+                            _ => free_relay::route_frame(user_id, &frame),
+                        }
+                    }
+                    Message::Close(_) => break,
+                    _ => {}
+                }
+            }
         }
     }
 

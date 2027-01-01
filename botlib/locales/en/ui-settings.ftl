@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Device paired. The other device is now signed in.
 settings-pair-device-error = Could not generate a pairing code: { $error }
 settings-pair-device-unavailable = Pairing is unavailable right now.
 settings-pair-device-qr-alt = QR code to pair a device
+settings-pair-device-cancel = Cancel request
+settings-pair-device-approved = Request approved. Waiting for the other device.
+settings-pair-device-denied = Pairing request denied.
+settings-pair-device-cancelled = Pairing request cancelled.
+settings-pair-device-request-device = Requesting device: { $device }
+settings-pair-device-purpose = Purpose: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = App permissions

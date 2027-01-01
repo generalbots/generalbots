@@ -288,6 +288,7 @@ mod csrf_exemption_tests {
             "/forms/contact",
             "/caldav/principal",
             "/api/ai-accounts/free/pair",
+            "/api/ai-accounts/free/pair/refresh",
             "/api/auth/pair/claim",
             "/api/auth/pair/deny",
         ] {
@@ -302,11 +303,17 @@ mod csrf_exemption_tests {
         let manager = production_manager();
         assert!(manager.is_exempt_path("/api/auth/pair/claim"));
         assert!(manager.is_exempt_path("/api/auth/pair/deny"));
+        assert!(manager.is_exempt_path("/api/ai-accounts/free/pair/refresh"));
         assert!(manager
             .config()
             .origin_check_paths
             .iter()
             .any(|path| path == "/api/auth/pair/claim"));
+        assert!(manager
+            .config()
+            .origin_check_paths
+            .iter()
+            .any(|path| path == "/api/ai-accounts/free/pair/refresh"));
         assert!(!manager.is_exempt_path("/api/auth/pair/start"));
     }
 

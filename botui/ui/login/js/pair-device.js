@@ -11,6 +11,12 @@
     "pairing-invalid-code": ["login-pair-error-invalid", "This pairing code is invalid or already used."],
     "pairing-code-expired": ["login-pair-error-expired", "This pairing code expired. Generate a new one from your signed-in device."],
     "pairing-unavailable": ["login-pair-error-unavailable", "Pairing is unavailable right now."],
+    "pairing-code-used": ["login-pair-error-invalid", "This pairing code is invalid or already used."],
+    "pairing-request-denied": ["login-pair-error-denied", "This pairing request was denied. Generate a new code on your signed-in device."],
+    "pairing-request-cancelled": ["login-pair-error-cancelled", "This pairing request was cancelled. Generate a new code on your signed-in device."],
+    "pairing-not-approved": ["login-pair-error-not-approved", "This pairing request is still waiting for approval on your signed-in device."],
+    "pairing-invalid-state": ["login-pair-error-invalid-state", "This pairing request is no longer active."],
+    "pairing-cross-origin": ["login-pair-error-cross-origin", "Confirm this pairing from the General Bots login page."],
   };
   var state = { busy: false, status: null, purpose: "login" };
 
@@ -67,6 +73,26 @@
     } catch (_) {
       return "Browser";
     }
+  }
+
+  function deviceMetadata() {
+    var platform = "";
+    var name = "";
+    try {
+      if (window.navigator) {
+        platform = String(window.navigator.platform || "");
+        name = String(
+          (window.navigator.userAgentData && window.navigator.userAgentData.platform) ||
+            platform
+        );
+      }
+    } catch (_) {
+      /* navigator unavailable */
+    }
+    return {
+      device_name: name.slice(0, 120),
+      platform: platform.slice(0, 120),
+    };
   }
 
   function localized(key, fallback, params) {
@@ -196,12 +222,18 @@
     var timer = controller ? setTimeout(function () {
       try { controller.abort(); } catch (e) { /* already aborted */ }
     }, TIMEOUT_MS) : 0;
+    var metadata = deviceMetadata();
     var options = {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: code, device_label: deviceLabel() }),
+      body: JSON.stringify({
+        code: code,
+        device_label: deviceLabel(),
+        device_name: metadata.device_name,
+        platform: metadata.platform,
+      }),
     };
     if (controller) options.signal = controller.signal;
     var succeeded = false;
@@ -293,6 +325,14 @@
       toggle.addEventListener("click", function () {
         var panel = byId("pair-device-panel");
         openPanel(!panel || panel.hidden);
+      });
+    }
+    var codeInput = byId("pair-device-code");
+    if (codeInput) {
+      codeInput.addEventListener("input", function () {
+        var cleaned = codeInput.value;
+        if (normalizeCode(cleaned) !== cleaned.toUpperCase().replace(/[^A-Za-z0-9]/g, "")) return;
+        if (state.status && state.status.kind === "error") setStatus("info", "");
       });
     }
     var cancel = byId("pair-device-cancel");

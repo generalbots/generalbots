@@ -177,6 +177,11 @@ login-pair-error-invalid = このペアリングコードは無効か、すで�
 login-pair-error-expired = このペアリングコードは期限切れです。サインイン済みのデバイスで新しいコードを生成してください。
 login-pair-error-unavailable = 現在ペアリングを利用できません。
 login-pair-error-failed = このデバイスをペアリングできませんでした。もう一度お試しください。
+login-pair-error-denied = このペアリング要求は拒否されました。サインイン済みのデバイスで新しいコードを生成してください。
+login-pair-error-cancelled = このペアリング要求はキャンセルされました。サインイン済みのデバイスで新しいコードを生成してください。
+login-pair-error-not-approved = このペアリング要求はサインイン済みのデバイスでの承認待ちです。
+login-pair-error-invalid-state = このペアリング要求は無効になりました。
+login-pair-error-cross-origin = General Bots のログインページからこのペアリングを確認してください。
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Google で続行

@@ -196,6 +196,9 @@ pub(crate) fn resolve_chat_user_uuid(user_id: &str) -> uuid::Uuid {
 /// Resolves the full session identity for a suite/cloud token, including the
 /// verified email needed by the guest-repair path.
 fn session_identity(token: &str) -> Option<botcoredirectory::auth_routes::SessionUserData> {
+    if !botcoredirectory::auth_routes::device_login_token_active(token) {
+        return None;
+    }
     if let Ok(cache) = botcoredirectory::auth_routes::SESSION_CACHE.try_read() {
         if let Some(user) = cache.get(token) {
             return Some(user.clone());
@@ -319,6 +322,9 @@ pub(crate) fn resolve_session_user(
 /// opened under an identity the caller does not hold.
 pub(crate) fn resolve_token_user(token: &str) -> Option<(String, Vec<String>)> {
     if token.is_empty() {
+        return None;
+    }
+    if !botcoredirectory::auth_routes::device_login_token_active(token) {
         return None;
     }
     // A cache busy with a write (another sign-in) must not turn a valid token

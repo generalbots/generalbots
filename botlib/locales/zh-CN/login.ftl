@@ -177,6 +177,11 @@ login-pair-error-invalid = 此配对码无效或已被使用。
 login-pair-error-expired = 此配对码已过期。请在已登录设备上生成新的配对码。
 login-pair-error-unavailable = 配对当前不可用。
 login-pair-error-failed = 无法配对此设备。请重试。
+login-pair-error-denied = 此配对请求已被拒绝。请在已登录的设备上生成新代码。
+login-pair-error-cancelled = 此配对请求已被取消。请在已登录的设备上生成新代码。
+login-pair-error-not-approved = 此配对请求仍在等待已登录的设备批准。
+login-pair-error-invalid-state = 此配对请求已失效。
+login-pair-error-cross-origin = 请在 General Bots 登录页面确认此配对。
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = 使用 Google 继续

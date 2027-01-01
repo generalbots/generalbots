@@ -45,6 +45,40 @@ pub(crate) async fn create_suite_session(
     api_token
 }
 
+/// Persists a suite session for a pre-generated device-scoped token. Used by
+/// device pairing so the login cookie is bound to a revocable device grant.
+pub(crate) async fn create_suite_session_with_token(
+    token: &str,
+    email: &str,
+    user_id: &str,
+    bucket: Option<String>,
+    roles: Vec<String>,
+    organization_id: Option<String>,
+) {
+    let session_user = SessionUserData {
+        user_id: user_id.to_string(),
+        email: email.to_string(),
+        username: email.split('@').next().unwrap_or("user").to_string(),
+        first_name: None,
+        last_name: None,
+        display_name: Some(email.split('@').next().unwrap_or("User").to_string()),
+        organization_id,
+        roles,
+        bucket,
+        created_at: chrono::Utc::now().timestamp(),
+    };
+    {
+        let mut cache = SESSION_CACHE.write().await;
+        cache.insert(token.to_string(), session_user.clone());
+        persist_session(token, &session_user);
+    }
+    log::info!(
+        "Created device-scoped Suite session for {} (token: {}...)",
+        email,
+        &token[..6.min(token.len())]
+    );
+}
+
 /// Resolves the effective role vector for a user id from RBAC group membership.
 /// Falls back to the plain "user" role when the user has no admin group.
 pub(super) fn resolve_session_roles(state: &Arc<AppState>, user_id: &str) -> Vec<String> {

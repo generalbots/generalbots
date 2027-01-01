@@ -1,9 +1,9 @@
 //! Pairing the browser extension with the signed-in web account (#4638).
 //!
-//! The signed-in page creates a short-lived code for the authenticated person.
-//! The extension either scans the QR code / opens the pairing URL or posts the
-//! code to `/api/ai-accounts/free/pair` and receives a fresh suite session
-//! token, so the user never copies a JWT by hand.
+//! The signed-in page creates a preapproved request. The extension posts the
+//! one-time code to `/api/ai-accounts/free/pair` and receives a Free AI relay
+//! access token plus a rotating single-use refresh token bound to its paired
+//! device grant. It never receives a full suite session token.
 
 use std::sync::Arc;
 
@@ -12,22 +12,19 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::Json;
 use botcore::shared::state::AppState;
 use botlib::db_pool::DbPool;
-use botsecurity_auth::device_pairing::{self, PairingError, PairingKind};
+use botsecurity_auth::device_pairing::{self, PairingError, PairingKind, PairingState};
 use diesel::RunQueryDsl;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
+use super::pairing_http::{client_metadata, free_pair_error, pair_error, same_origin_request};
 use super::shared::ApiError;
 
 const FREE_PAIR_MESSAGE: &str =
     "Scan the QR code or enter this pairing code in the General Bots browser extension → Free AI Router.";
 
 /// Browser-facing login origin used for pairing URLs and QR codes.
-///
-/// `GB_LOGIN_URL` is authoritative when configured; direct requests fall back
-/// to the validated Host/forwarded headers so local and self-hosted instances
-/// generate scannable links without hardcoding a public domain.
 pub(super) fn login_base_url(headers: &HeaderMap) -> String {
     if let Ok(base) = std::env::var("GB_LOGIN_URL") {
         let trimmed = base.trim().trim_end_matches('/');
@@ -89,7 +86,7 @@ pub(super) fn render_qr_svg(data: &str) -> Option<String> {
     ))
 }
 
-/// Serializes one pairing code with its scannable URL and QR image.
+/// Serializes one one-time pairing code with its scannable URL and QR image.
 pub(super) fn pairing_payload(
     code: &str,
     expires_at: i64,
@@ -120,36 +117,51 @@ pub(super) fn pairing_payload(
     })
 }
 
-/// Adds the active Free AI pairing request metadata to an account JSON object.
-/// The raw code is only returned once by `connect_free`; later reads expose
-/// the request id and expiry so the database never needs plaintext codes.
+/// Status-only payload (no raw code or QR: plaintext codes are never persisted).
+pub(super) fn request_status_payload(
+    row: &device_pairing::PairingRequestRow,
+    base_url: &str,
+) -> Value {
+    let base = base_url.trim_end_matches('/');
+    let state = row.state();
+    let now = chrono::Utc::now().timestamp();
+    json!({
+        "request_id": row.id,
+        "status": state.as_str(),
+        "purpose": row.kind,
+        "device_name": row.device_name,
+        "platform": row.device_platform,
+        "device_label": if row.device_name.is_empty() { Value::Null } else { json!(row.device_name) },
+        "verification_uri": format!("{base}/login"),
+        "expires_in": (row.expires_at.timestamp() - now).max(0),
+        "expires_at": row.expires_at.to_rfc3339(),
+        "active": matches!(state, PairingState::Pending | PairingState::Approved)
+            && row.expires_at.timestamp() > now,
+    })
+}
+
+/// Adds the latest active Free AI pairing request metadata to an account JSON.
 pub(super) fn attach_pairing(
     account: &mut Value,
     pool: &DbPool,
     user_id: Uuid,
     headers: &HeaderMap,
 ) {
-    let active = pool
+    let Ok(Some(row)) = pool
         .get()
-        .ok()
-        .and_then(|mut conn| device_pairing::active_pairing(&mut conn, user_id, PairingKind::FreeAi));
-    let Some(active) = active else {
+        .map_err(|_| ())
+        .and_then(|mut conn| {
+            device_pairing::active_request(&mut conn, user_id, PairingKind::FreeAi)
+                .map_err(|_| ())
+        })
+    else {
         return;
     };
     let base = login_base_url(headers);
-    let expires_in = (active.expires_at - device_pairing::now()).max(0);
-    let expires_at = chrono::DateTime::<chrono::Utc>::from_timestamp(active.expires_at, 0)
-        .map(|stamp| stamp.to_rfc3339())
-        .unwrap_or_else(|| active.expires_at.to_string());
-    let payload = json!({
-        "request_id": active.id,
-        "purpose": active.kind.as_str(),
-        "verification_uri": format!("{}/login", base.trim_end_matches('/')),
-        "expires_in": expires_in,
-        "expires_at": expires_at,
-        "device_label": active.device_label,
-    });
+    let payload = request_status_payload(&row, &base);
     if let Some(fields) = account.as_object_mut() {
+        fields.insert("pairing_status".into(), json!(row.state().as_str()));
+        fields.insert("pairing_request_id".into(), json!(row.id));
         fields.insert("pairing".into(), payload);
     }
 }
@@ -183,13 +195,16 @@ pub(super) fn connect_free(
             "message": "The free AI router is connected through the General Bots browser extension."
         })));
     }
-    let issued = {
+    let metadata = client_metadata(headers, None, None);
+    let created = {
         let mut conn = state.conn.get().map_err(|_| pairing_unavailable_error(locale))?;
-        device_pairing::create_pairing(
+        device_pairing::create_request(
             &mut conn,
             user_id,
             PairingKind::FreeAi,
-            None,
+            true,
+            "owner",
+            &metadata,
         )
         .map_err(|error| {
             let code = error.code();
@@ -198,15 +213,23 @@ pub(super) fn connect_free(
         })?
     };
     let base = login_base_url(headers);
-    let mut payload = pairing_payload(&issued.code, issued.expires_at, PairingKind::FreeAi, &base);
+    let mut payload = pairing_payload(
+        &created.code,
+        created.request.expires_at_unix(),
+        PairingKind::FreeAi,
+        &base,
+    );
     if let Some(fields) = payload.as_object_mut() {
-        fields.insert("request_id".into(), json!(issued.id));
+        fields.insert("request_id".into(), json!(created.request.id));
     }
     Ok(Json(json!({
         "provider": crate::core::ai_accounts::FREE,
         "state": "waiting",
         "status": "connecting",
-        "pairing_code": issued.code,
+        "status_detail": created.request.state().as_str(),
+        "request_id": created.request.id,
+        "request": created.request.to_json(),
+        "pairing_code": created.code,
         "pairing": payload,
         "message": FREE_PAIR_MESSAGE,
     })))
@@ -230,15 +253,22 @@ pub(super) fn clear_pairing_for_user(pool: &DbPool, user_id: Uuid) {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 pub struct PairBody {
+    #[serde(default)]
     pub code: String,
     #[serde(default)]
     pub device_label: Option<String>,
+    #[serde(default)]
+    pub device_name: Option<String>,
+    #[serde(default)]
+    pub platform: Option<String>,
 }
 
-fn pair_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) {
-    (status, Json(json!({ "error": message })))
+#[derive(Debug, Default, Deserialize)]
+pub struct RefreshPairBody {
+    #[serde(default)]
+    pub refresh_token: String,
 }
 
 pub(super) fn user_email(state: &AppState, user_id: Uuid) -> String {
@@ -258,69 +288,147 @@ pub(super) fn user_email(state: &AppState, user_id: Uuid) -> String {
         .unwrap_or_else(|_| "user@localhost".to_string())
 }
 
-/// POST /api/ai-accounts/free/pair — redeem a pairing code for a suite token.
+fn pairing_client_origin_allowed(headers: &HeaderMap) -> bool {
+    if same_origin_request(headers) {
+        return true;
+    }
+    let extension_bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            let lower = value.trim().to_ascii_lowercase();
+            lower == "bearer free-router-pairing" || lower == "bearer free-router-refresh"
+        });
+    if extension_bearer {
+        return true;
+    }
+    headers
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| {
+            let lower = value.trim().to_ascii_lowercase();
+            lower.starts_with("chrome-extension://")
+                || lower.starts_with("moz-extension://")
+                || lower.starts_with("safari-web-extension://")
+        })
+}
+
+fn token_response(
+    user_id: Uuid,
+    email: &str,
+    device_id: Uuid,
+    request_id: Option<Uuid>,
+    tokens: &device_pairing::RelayTokens,
+) -> Json<Value> {
+    let mut body = json!({
+        "success": true,
+        "access_token": tokens.access.token,
+        "refresh_token": tokens.refresh.token,
+        "token_type": "Bearer",
+        "scope": device_pairing::SCOPE_RELAY,
+        "expires_in": tokens.access.expires_in,
+        "expires_at": tokens.access.expires_at.to_rfc3339(),
+        "refresh_expires_in": tokens.refresh.expires_in,
+        "refresh_expires_at": tokens.refresh.expires_at.to_rfc3339(),
+        "user_id": user_id,
+        "email": email,
+        "device_id": device_id,
+    });
+    if let Some(request_id) = request_id {
+        if let Some(fields) = body.as_object_mut() {
+            fields.insert("request_id".into(), json!(request_id));
+        }
+    }
+    Json(body)
+}
+
+/// POST /api/ai-accounts/free/pair — redeem a Free AI pairing code for scoped
+/// relay access + refresh tokens bound to a paired-device grant.
 pub async fn pair_free(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(body): Json<PairBody>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    if !pairing_client_origin_allowed(&headers) {
+        return Err(free_pair_error(PairingError::CrossOrigin));
+    }
     if device_pairing::normalize_code(&body.code).is_empty() {
         return Err(pair_error(
             StatusCode::BAD_REQUEST,
+            "pairing-invalid-code",
             "Enter the pairing code shown in General Bots Settings.",
         ));
     }
-    let claimed = {
+    if !device_pairing::is_valid_code_shape(&body.code) {
+        return Err(free_pair_error(PairingError::Invalid));
+    }
+    let metadata = client_metadata(
+        &headers,
+        body.device_name.as_deref().or(body.device_label.as_deref()),
+        body.platform.as_deref(),
+    );
+    let (claimed, tokens) = {
         let mut conn = state
             .conn
             .get()
-            .map_err(|_| pair_error(StatusCode::SERVICE_UNAVAILABLE, "Pairing is unavailable right now."))?;
-        device_pairing::claim_pairing(&mut conn, &body.code, PairingKind::FreeAi).map_err(
-            |error| match error {
-                PairingError::Invalid => pair_error(
-                    StatusCode::BAD_REQUEST,
-                    "This pairing code is invalid or already used.",
-                ),
-                PairingError::Expired => pair_error(
-                    StatusCode::BAD_REQUEST,
-                    "This pairing code expired. Generate a new one in Settings.",
-                ),
-                PairingError::Unavailable => pair_error(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "Pairing is unavailable right now.",
-                ),
-            },
-        )?
-    };
-    let email = user_email(&state, claimed.user_id);
-    let role = crate::security::user_role::resolve_user_role(&state.conn, claimed.user_id);
-    let token = crate::main_module::routes::cloud_sso_handler::session::create_suite_session(
-        &email,
-        &claimed.user_id.to_string(),
-        None,
-        vec![role],
-        None,
-    )
-    .await;
-    let grant_id = state.conn.get().ok().and_then(|mut conn| {
-        device_pairing::record_grant(
+            .map_err(|_| free_pair_error(PairingError::Unavailable))?;
+        let claimed =
+            device_pairing::claim_request(&mut conn, &body.code, PairingKind::FreeAi, &metadata)
+                .map_err(free_pair_error)?;
+        let tokens = device_pairing::issue_relay_tokens(
             &mut conn,
             claimed.user_id,
             claimed.id,
-            claimed.kind,
-            &token,
-            body.device_label.as_deref(),
+            &metadata,
         )
-        .map_err(|error| {
-            log::warn!("free pair: device grant not recorded: {error}");
-        })
-        .ok()
-    });
-    Ok(Json(json!({
-        "success": true,
-        "access_token": token,
-        "user_id": claimed.user_id,
-        "email": email,
-        "device_grant_id": grant_id,
-        "scopes": ["free-router"],
-    })))
+        .map_err(free_pair_error)?;
+        (claimed, tokens)
+    };
+    let email = user_email(&state, claimed.user_id);
+    Ok(token_response(
+        claimed.user_id,
+        &email,
+        tokens.grant_id,
+        Some(claimed.id),
+        &tokens,
+    ))
 }
+
+/// POST /api/ai-accounts/free/pair/refresh — rotate a single-use Free AI
+/// refresh token into a fresh access/refresh pair for the same device.
+pub async fn pair_free_refresh(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(body): Json<RefreshPairBody>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    if !pairing_client_origin_allowed(&headers) {
+        return Err(free_pair_error(PairingError::CrossOrigin));
+    }
+    if body.refresh_token.trim().is_empty() {
+        return Err(pair_error(
+            StatusCode::BAD_REQUEST,
+            "pairing-invalid-refresh",
+            "A refresh token is required.",
+        ));
+    }
+    let (validated, tokens) = {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|_| free_pair_error(PairingError::Unavailable))?;
+        device_pairing::refresh_relay_tokens(&mut conn, &body.refresh_token)
+            .map_err(free_pair_error)?
+    };
+    let email = user_email(&state, validated.user_id);
+    Ok(token_response(
+        validated.user_id,
+        &email,
+        tokens.grant_id,
+        None,
+        &tokens,
+    ))
+}
+
+#[cfg(test)]
+#[path = "free_tests.rs"]
+mod tests;

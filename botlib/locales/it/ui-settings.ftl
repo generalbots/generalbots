@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Dispositivo abbinato. L’altro dispositivo ora �
 settings-pair-device-error = Impossibile generare un codice di abbinamento: { $error }
 settings-pair-device-unavailable = L’abbinamento non è disponibile in questo momento.
 settings-pair-device-qr-alt = Codice QR per abbinare un dispositivo
+settings-pair-device-cancel = Annulla richiesta
+settings-pair-device-approved = Richiesta approvata. In attesa dell’altro dispositivo.
+settings-pair-device-denied = Richiesta di abbinamento negata.
+settings-pair-device-cancelled = Richiesta di abbinamento annullata.
+settings-pair-device-request-device = Dispositivo richiedente: { $device }
+settings-pair-device-purpose = Scopo: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = Autorizzazioni app

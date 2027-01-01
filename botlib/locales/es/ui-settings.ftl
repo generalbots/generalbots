@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Dispositivo emparejado. El otro dispositivo ya in
 settings-pair-device-error = No se pudo generar un código de emparejamiento: { $error }
 settings-pair-device-unavailable = El emparejamiento no está disponible ahora.
 settings-pair-device-qr-alt = Código QR para emparejar un dispositivo
+settings-pair-device-cancel = Cancelar solicitud
+settings-pair-device-approved = Solicitud aprobada. Esperando al otro dispositivo.
+settings-pair-device-denied = Solicitud de emparejamiento denegada.
+settings-pair-device-cancelled = Solicitud de emparejamiento cancelada.
+settings-pair-device-request-device = Dispositivo solicitante: { $device }
+settings-pair-device-purpose = Propósito: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = Permisos de apps

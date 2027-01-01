@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Appareil appairé. L’autre appareil est mainten
 settings-pair-device-error = Impossible de générer un code d’appairage : { $error }
 settings-pair-device-unavailable = L’appairage est indisponible pour le moment.
 settings-pair-device-qr-alt = Code QR pour appairer un appareil
+settings-pair-device-cancel = Annuler la demande
+settings-pair-device-approved = Demande approuvée. En attente de l’autre appareil.
+settings-pair-device-denied = Demande d’appairage refusée.
+settings-pair-device-cancelled = Demande d’appairage annulée.
+settings-pair-device-request-device = Appareil demandeur : { $device }
+settings-pair-device-purpose = Objet : { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = Autorisations des applications

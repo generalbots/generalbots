@@ -108,3 +108,54 @@ fn committed_fixture_is_valid_and_seeding_is_idempotent() -> Result<(), String> 
     );
     Ok(())
 }
+
+#[test]
+fn pair_state_machine_and_terminal_states_are_explicit() {
+    for state in [
+        PairingState::Pending,
+        PairingState::Approved,
+        PairingState::Denied,
+        PairingState::Cancelled,
+        PairingState::Claimed,
+        PairingState::Expired,
+    ] {
+        assert_eq!(PairingState::parse(state.as_str()), Some(state));
+    }
+    assert_eq!(PairingState::parse("consumed"), Some(PairingState::Claimed));
+    assert!(!PairingState::Pending.is_terminal());
+    assert!(PairingState::Approved.is_claimable());
+    assert!(!PairingState::Pending.is_claimable());
+    assert!(PairingState::Denied.is_terminal());
+    assert!(PairingState::Cancelled.is_terminal());
+    assert!(PairingState::Claimed.is_terminal());
+    assert!(PairingState::Expired.is_terminal());
+    assert_eq!(PairingError::Denied.code(), "pairing-request-denied");
+    assert_eq!(PairingError::Cancelled.code(), "pairing-request-cancelled");
+    assert_eq!(PairingError::NotApproved.code(), "pairing-not-approved");
+    assert_eq!(PairingError::CrossOrigin.code(), "pairing-cross-origin");
+}
+
+#[test]
+fn codes_and_tokens_are_hashed_deterministically_and_scoped() {
+    let code_hash = hash_code(" pair-logn-4638 ");
+    assert_eq!(code_hash, hash_secret("PAIRLOGN4638"));
+    assert_eq!(code_hash.len(), 64);
+    assert!(!code_hash.contains("PAIRLOGN4638"));
+    assert!(is_valid_code_shape("PAIR-LOGN-4638"));
+    assert!(!is_valid_code_shape("SHORT"));
+    let login = generate_scoped_token(SCOPE_LOGIN);
+    let relay = generate_scoped_token(SCOPE_RELAY);
+    let refresh = generate_scoped_token(SCOPE_RELAY_REFRESH);
+    assert!(is_login_device_token(&login));
+    assert!(relay.starts_with(RELAY_TOKEN_PREFIX));
+    assert!(refresh.starts_with(RELAY_REFRESH_PREFIX));
+    assert_ne!(hash_secret(&login), login);
+    let metadata = DeviceMetadata::new(
+        Some("  Laptop\n"),
+        Some("linux"),
+        Some("Mozilla/5.0"),
+        Some("203.0.113.9"),
+    );
+    assert_eq!(metadata.device_name, "Laptop");
+    assert_eq!(metadata.platform, "linux");
+}

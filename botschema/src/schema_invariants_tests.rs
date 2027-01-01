@@ -84,6 +84,8 @@ fn always_compiled_tables() -> Vec<(&'static str, String)> {
         email_nudges::table,
         run_events::table,
         weba_snapshots::table,
+        auth_device_pairings::table,
+        auth_device_grants::table,
     ]);
     tables
 }

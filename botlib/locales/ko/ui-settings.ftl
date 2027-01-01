@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = 기기가 페어링되었습니다. 다른 기기
 settings-pair-device-error = 페어링 코드를 생성하지 못했습니다: { $error }
 settings-pair-device-unavailable = 지금은 페어링을 사용할 수 없습니다.
 settings-pair-device-qr-alt = 기기를 페어링하는 QR 코드
+settings-pair-device-cancel = 요청 취소
+settings-pair-device-approved = 요청이 승인되었습니다. 다른 기기를 기다리는 중입니다.
+settings-pair-device-denied = 페어링 요청이 거부되었습니다.
+settings-pair-device-cancelled = 페어링 요청이 취소되었습니다.
+settings-pair-device-request-device = 요청 기기: { $device }
+settings-pair-device-purpose = 용도: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = 앱 권한

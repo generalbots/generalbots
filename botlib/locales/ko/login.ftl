@@ -177,6 +177,11 @@ login-pair-error-invalid = 이 페어링 코드는 유효하지 않거나 이미
 login-pair-error-expired = 이 페어링 코드가 만료되었습니다. 로그인된 기기에서 새 코드를 생성하세요.
 login-pair-error-unavailable = 지금은 페어링을 사용할 수 없습니다.
 login-pair-error-failed = 이 기기를 페어링하지 못했습니다. 다시 시도하세요.
+login-pair-error-denied = 이 페어링 요청이 거부되었습니다. 로그인된 기기에서 새 코드를 생성하세요.
+login-pair-error-cancelled = 이 페어링 요청이 취소되었습니다. 로그인된 기기에서 새 코드를 생성하세요.
+login-pair-error-not-approved = 이 페어링 요청은 로그인된 기기에서 승인을 기다리고 있습니다.
+login-pair-error-invalid-state = 이 페어링 요청은 더 이상 활성 상태가 아닙니다.
+login-pair-error-cross-origin = General Bots 로그인 페이지에서 이 페어링을 확인하세요.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Google로 계속

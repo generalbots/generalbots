@@ -177,6 +177,11 @@ login-pair-error-invalid = Dieser Pairing-Code ist ungültig oder wurde bereits 
 login-pair-error-expired = Dieser Pairing-Code ist abgelaufen. Erzeuge auf deinem angemeldeten Gerät einen neuen.
 login-pair-error-unavailable = Die Kopplung ist derzeit nicht verfügbar.
 login-pair-error-failed = Dieses Gerät konnte nicht gekoppelt werden. Versuche es erneut.
+login-pair-error-denied = Diese Kopplungsanfrage wurde abgelehnt. Erzeuge auf deinem angemeldeten Gerät einen neuen Code.
+login-pair-error-cancelled = Diese Kopplungsanfrage wurde abgebrochen. Erzeuge auf deinem angemeldeten Gerät einen neuen Code.
+login-pair-error-not-approved = Diese Kopplungsanfrage wartet noch auf die Bestätigung auf deinem angemeldeten Gerät.
+login-pair-error-invalid-state = Diese Kopplungsanfrage ist nicht mehr aktiv.
+login-pair-error-cross-origin = Bestätige diese Kopplung auf der General Bots-Anmeldeseite.
 
 # #4593 — Google/Microsoft OIDC sign-in and account-linking states
 login-oauth-google = Weiter mit Google

@@ -1,26 +1,20 @@
-//! PostgreSQL-backed device pairing state (#4638).
+//! PostgreSQL-backed durable device pairing state (#4638).
 //!
-//! The signed-in page issues a short-lived request; the login page or browser
-//! extension consumes it once. Codes and issued session tokens are stored as
-//! SHA-256 hashes only, so a database snapshot or another replica can never
-//! recover a bearer credential. State survives process restarts and works
-//! across botserver replicas until the request expires or is revoked.
+//! Canonical schema: `auth_device_pairings` and `auth_device_grants`
+//! (migration `7.2.6-auth-device-pairings`). Pairing codes, login device tokens
+//! and Free AI relay/refresh tokens are stored only as SHA-256 digests.
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{Bool, Int4, Jsonb, Nullable, Text, Timestamptz, Uuid as SqlUuid};
-use diesel::OptionalExtension;
-use rand::RngCore;
+use diesel::sql_types::{Nullable, Text, Timestamptz, Uuid as SqlUuid};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use super::{format_code, normalize_code, PairingError, PairingKind, CODE_TTL_SECS};
+use super::{normalize_code, PairingError, PairingKind, PairingState};
 
-/// Stored request states. `approved` is retained for older rows and future
-/// explicit-approval flows; a claim consumes a pending request directly.
-const STATUS_PENDING: &str = "pending";
-const MAX_CODE_ATTEMPTS: i32 = 20;
+pub const STATUS_PENDING: &str = "pending";
+pub const STATUS_APPROVED: &str = "approved";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IssuedPairing {
@@ -50,437 +44,186 @@ pub struct ClaimedPairing {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeviceGrant {
     pub id: Uuid,
+    pub pairing_id: Option<Uuid>,
     pub purpose: String,
     pub device_label: Option<String>,
     pub scopes: serde_json::Value,
+    pub platform: String,
+    pub user_agent: String,
+    pub ip_address: String,
     pub created_at: DateTime<Utc>,
     pub last_seen_at: Option<DateTime<Utc>>,
     pub expires_at: Option<DateTime<Utc>>,
+    pub refresh_expires_at: Option<DateTime<Utc>>,
+    pub revoked_at: Option<DateTime<Utc>>,
+    pub active_tokens: i64,
 }
 
-#[derive(QueryableByName)]
-struct ActiveRow {
+#[derive(Debug, Clone, QueryableByName)]
+pub struct ValidatedToken {
     #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
+    pub user_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    pub device_id: Uuid,
     #[diesel(sql_type = Text)]
-    purpose: String,
-    #[diesel(sql_type = Timestamptz)]
-    expires_at: DateTime<Utc>,
+    pub scope: String,
+    #[diesel(sql_type = Text)]
+    pub label: String,
+    #[diesel(sql_type = Text)]
+    pub platform: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct IssuedToken {
+    pub token: String,
+    pub expires_at: DateTime<Utc>,
+    pub expires_in: i64,
+    pub grant_id: Uuid,
+}
+
+#[derive(Debug, Clone)]
+pub struct RelayTokens {
+    pub access: IssuedToken,
+    pub refresh: IssuedToken,
+    pub grant_id: Uuid,
+}
+
+/// A freshly created request plus the one-time plaintext code.
+#[derive(Debug, Clone)]
+pub struct CreatedPairing {
+    pub request: PairingRequestRow,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, QueryableByName)]
+pub struct PairingRequestRow {
+    #[diesel(sql_type = SqlUuid)]
+    pub id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    pub user_id: Uuid,
+    #[diesel(sql_type = Text)]
+    pub kind: String,
+    #[diesel(sql_type = Text)]
+    pub status: String,
+    #[diesel(sql_type = Text)]
+    pub source: String,
+    #[diesel(sql_type = Text)]
+    pub device_name: String,
+    #[diesel(sql_type = Text)]
+    pub device_platform: String,
+    #[diesel(sql_type = Text)]
+    pub user_agent: String,
+    #[diesel(sql_type = Text)]
+    pub ip_address: String,
     #[diesel(sql_type = Nullable<Text>)]
-    device_label: Option<String>,
-    #[diesel(sql_type = Timestamptz)]
-    created_at: DateTime<Utc>,
-}
-
-#[derive(QueryableByName)]
-struct ClaimUpdateRow {
-    #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
-    #[diesel(sql_type = SqlUuid)]
-    user_id: Uuid,
-    #[diesel(sql_type = Text)]
-    purpose: String,
-}
-
-#[derive(QueryableByName)]
-struct ClaimStateRow {
-    #[diesel(sql_type = Text)]
-    purpose: String,
-    #[diesel(sql_type = Text)]
-    status: String,
-    #[diesel(sql_type = Bool)]
-    expired: bool,
-}
-
-#[derive(QueryableByName)]
-struct GrantRow {
-    #[diesel(sql_type = SqlUuid)]
-    id: Uuid,
-    #[diesel(sql_type = Text)]
-    purpose: String,
+    pub approver_user_agent: Option<String>,
     #[diesel(sql_type = Nullable<Text>)]
-    device_label: Option<String>,
-    #[diesel(sql_type = Jsonb)]
-    scopes: serde_json::Value,
+    pub approver_ip: Option<String>,
     #[diesel(sql_type = Timestamptz)]
-    created_at: DateTime<Utc>,
+    pub expires_at: DateTime<Utc>,
+    #[diesel(sql_type = Timestamptz)]
+    pub created_at: DateTime<Utc>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    last_seen_at: Option<DateTime<Utc>>,
+    pub approved_at: Option<DateTime<Utc>>,
     #[diesel(sql_type = Nullable<Timestamptz>)]
-    expires_at: Option<DateTime<Utc>>,
+    pub denied_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub cancelled_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub claimed_at: Option<DateTime<Utc>>,
 }
 
-#[derive(QueryableByName)]
-struct PurposeRow {
-    #[diesel(sql_type = Text)]
-    purpose: String,
-}
-
-#[derive(QueryableByName)]
-struct RevokedRow {
-    #[diesel(sql_type = Bool)]
-    revoked: bool,
-}
-
-fn normalize_label(raw: Option<&str>) -> Option<String> {
-    let value: String = raw?.chars().filter(|ch| !ch.is_control()).collect();
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        return None;
+impl PairingRequestRow {
+    pub fn state(&self) -> PairingState {
+        PairingState::parse(&self.status).unwrap_or(PairingState::Expired)
     }
-    Some(trimmed.chars().take(120).collect())
+
+    pub fn expires_at_unix(&self) -> i64 {
+        self.expires_at.timestamp()
+    }
+
+    pub fn is_active(&self) -> bool {
+        matches!(self.state(), PairingState::Pending | PairingState::Approved)
+            && self.expires_at > Utc::now()
+    }
+
+    pub fn to_json(&self) -> serde_json::Value {
+        let state = self.state();
+        json!({
+            "request_id": self.id,
+            "status": state.as_str(),
+            "purpose": self.kind,
+            "source": self.source,
+            "device_name": self.device_name,
+            "device_label": self.device_name,
+            "platform": self.device_platform,
+            "expires_at": self.expires_at.to_rfc3339(),
+            "expires_in": (self.expires_at.timestamp() - Utc::now().timestamp()).max(0),
+            "created_at": self.created_at.to_rfc3339(),
+            "approved_at": self.approved_at.map(|value| value.to_rfc3339()),
+            "denied_at": self.denied_at.map(|value| value.to_rfc3339()),
+            "cancelled_at": self.cancelled_at.map(|value| value.to_rfc3339()),
+            "claimed_at": self.claimed_at.map(|value| value.to_rfc3339()),
+        })
+    }
 }
 
 /// SHA-256 of a normalized one-time pairing code.
 pub fn hash_pairing_code(code: &str) -> String {
-    let normalized = normalize_code(code);
-    format!("{:x}", Sha256::digest(normalized.as_bytes()))
+    hash_token(&normalize_code(code))
 }
 
-/// SHA-256 of a bearer/session token used for paired-device revocation.
+/// SHA-256 of a bearer/session/refresh token used for device revocation.
 pub fn hash_token(token: &str) -> String {
     format!("{:x}", Sha256::digest(token.as_bytes()))
 }
 
-fn generate_code() -> String {
-    // 32 unambiguous uppercase characters, 12 positions (~60 bits).
-    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let mut bytes = [0u8; 12];
-    rand::rng().fill_bytes(&mut bytes);
-    let raw: String = bytes
-        .iter()
-        .map(|byte| ALPHABET[(*byte as usize) % ALPHABET.len()] as char)
-        .collect();
-    format_code(&raw)
+pub fn hash_secret(value: &str) -> String {
+    hash_token(value)
 }
 
-fn prune_expired(conn: &mut PgConnection) {
-    let _ = diesel::sql_query(
-        "UPDATE auth_device_pairings SET status = 'expired', updated_at = NOW() \
-          WHERE status = 'pending' AND expires_at <= NOW()",
-    )
-    .execute(conn);
-    let _ = diesel::sql_query(
-        "DELETE FROM auth_device_pairings \
-          WHERE expires_at <= NOW() - INTERVAL '1 day' \
-            AND status IN ('consumed', 'denied', 'cancelled', 'expired')",
-    )
-    .execute(conn);
+pub fn hash_code(value: &str) -> String {
+    hash_pairing_code(value)
 }
 
-/// Create a new pending request, cancelling any older pending request for the
-/// same user and purpose inside one transaction.
-pub fn create_pairing(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    kind: PairingKind,
-    device_label: Option<&str>,
-) -> Result<IssuedPairing, PairingError> {
-    prune_expired(conn);
-    let label = normalize_label(device_label);
-    let now = Utc::now();
-    let expires_at = now + Duration::seconds(CODE_TTL_SECS);
-    for _ in 0..5 {
-        let code = generate_code();
-        let code_hash = hash_pairing_code(&code);
-        let id = Uuid::new_v4();
-        let result = conn.transaction::<(), diesel::result::Error, _>(|tx| {
-            diesel::sql_query(
-                "UPDATE auth_device_pairings SET status = 'cancelled', updated_at = NOW() \
-                  WHERE user_id = $1 AND purpose = $2 AND status = 'pending'",
-            )
-            .bind::<SqlUuid, _>(user_id)
-            .bind::<Text, _>(kind.as_str())
-            .execute(tx)?;
-            diesel::sql_query(
-                "INSERT INTO auth_device_pairings \
-                 (id, user_id, purpose, code_hash, status, expires_at, device_label, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7, $7)",
-            )
-            .bind::<SqlUuid, _>(id)
-            .bind::<SqlUuid, _>(user_id)
-            .bind::<Text, _>(kind.as_str())
-            .bind::<Text, _>(&code_hash)
-            .bind::<Timestamptz, _>(expires_at)
-            .bind::<Nullable<Text>, _>(label.as_deref())
-            .bind::<Timestamptz, _>(now)
-            .execute(tx)?;
-            Ok(())
-        });
-        match result {
-            Ok(()) => {
-                return Ok(IssuedPairing {
-                    id,
-                    code,
-                    kind,
-                    expires_at: expires_at.timestamp(),
-                    device_label: label,
-                })
-            }
-            Err(error) => {
-                let text = error.to_string().to_lowercase();
-                if text.contains("duplicate key") || text.contains("unique") {
-                    continue;
-                }
-                return Err(PairingError::Unavailable);
-            }
-        }
-    }
-    Err(PairingError::Unavailable)
-}
-
-/// Return the current pending request for `(user_id, kind)` without exposing
-/// its code. The initiating page already has the raw code from `create_pairing`.
-pub fn active_pairing(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    kind: PairingKind,
-) -> Option<ActivePairing> {
-    prune_expired(conn);
-    let row = diesel::sql_query(
-        "SELECT id, purpose, expires_at, device_label, created_at \
-           FROM auth_device_pairings \
-          WHERE user_id = $1 AND purpose = $2 AND status = 'pending' \
-            AND expires_at > NOW() \
-          ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind::<SqlUuid, _>(user_id)
-    .bind::<Text, _>(kind.as_str())
-    .get_result::<ActiveRow>(conn)
-    .optional()
-    .ok()
-    .flatten()?;
-    Some(ActivePairing {
-        id: row.id,
-        kind: PairingKind::parse(&row.purpose)?,
-        expires_at: row.expires_at.timestamp(),
-        device_label: row.device_label,
-        created_at: row.created_at.timestamp(),
-    })
-}
-
-/// Atomically consume a pending request once. Wrong purpose, denied, cancelled,
-/// already consumed, unknown and expired codes never authorize a caller.
-pub fn claim_pairing(
-    conn: &mut PgConnection,
-    code: &str,
-    expected_kind: PairingKind,
-) -> Result<ClaimedPairing, PairingError> {
-    let normalized = normalize_code(code);
-    if normalized.is_empty() {
-        return Err(PairingError::Invalid);
-    }
-    let code_hash = hash_pairing_code(&normalized);
-    let claimed = diesel::sql_query(
-        "UPDATE auth_device_pairings \
-            SET status = 'consumed', consumed_at = NOW(), updated_at = NOW(), \
-                attempts = LEAST(attempts + 1, $3) \
-          WHERE code_hash = $1 AND purpose = $2 AND status = 'pending' AND expires_at > NOW() \
-          RETURNING id, user_id, purpose",
-    )
-    .bind::<Text, _>(&code_hash)
-    .bind::<Text, _>(expected_kind.as_str())
-    .bind::<Int4, _>(MAX_CODE_ATTEMPTS)
-    .get_result::<ClaimUpdateRow>(conn)
-    .optional()
-    .map_err(|_| PairingError::Unavailable)?;
-    if let Some(row) = claimed {
-        let kind = PairingKind::parse(&row.purpose).ok_or(PairingError::Invalid)?;
-        return Ok(ClaimedPairing {
-            id: row.id,
-            user_id: row.user_id,
-            kind,
-        });
-    }
-    let state = diesel::sql_query(
-        "SELECT purpose, status, (expires_at <= NOW()) AS expired \
-           FROM auth_device_pairings WHERE code_hash = $1 LIMIT 1",
-    )
-    .bind::<Text, _>(&code_hash)
-    .get_result::<ClaimStateRow>(conn)
-    .optional()
-    .map_err(|_| PairingError::Unavailable)?;
-    if let Some(row) = state {
-        if row.purpose == expected_kind.as_str() && row.status == STATUS_PENDING && row.expired {
-            let _ = diesel::sql_query(
-                "UPDATE auth_device_pairings SET status = 'expired', updated_at = NOW() \
-                  WHERE code_hash = $1 AND status = 'pending' AND expires_at <= NOW()",
-            )
-            .bind::<Text, _>(&code_hash)
-            .execute(conn);
-            return Err(PairingError::Expired);
-        }
-    }
-    Err(PairingError::Invalid)
-}
-
-/// Deny a pending request from the confirmation screen. Unknown/replayed codes
-/// are a no-op so the response cannot enumerate valid handles.
-pub fn deny_pairing(
-    conn: &mut PgConnection,
-    code: &str,
-    expected_kind: PairingKind,
-) -> Result<(), PairingError> {
-    let normalized = normalize_code(code);
-    if normalized.is_empty() {
-        return Ok(());
-    }
-    let code_hash = hash_pairing_code(&normalized);
+/// Opportunistically expires stale requests and tokens. Safe to call before
+/// every pairing/token operation so idle replicas converge without a timer.
+pub fn cleanup_expired(conn: &mut PgConnection) -> Result<(), PairingError> {
     diesel::sql_query(
-        "UPDATE auth_device_pairings \
-            SET status = 'denied', denied_at = NOW(), updated_at = NOW() \
-          WHERE code_hash = $1 AND purpose = $2 AND status = 'pending'",
+        "UPDATE auth_device_pairings SET status = 'expired', updated_at = NOW() \
+          WHERE status IN ('pending', 'approved') AND expires_at <= NOW()",
     )
-    .bind::<Text, _>(&code_hash)
-    .bind::<Text, _>(expected_kind.as_str())
-    .execute(conn)
-    .map_err(|_| PairingError::Unavailable)?;
+    .execute(conn)?;
+    diesel::sql_query(
+        "UPDATE auth_device_grants SET revoked_at = NOW() \
+          WHERE revoked_at IS NULL AND expires_at <= NOW() \
+            AND (refresh_expires_at IS NULL OR refresh_expires_at <= NOW())",
+    )
+    .execute(conn)?;
+    diesel::sql_query(
+        "DELETE FROM auth_device_grants \
+          WHERE COALESCE(refresh_expires_at, expires_at) < NOW() - INTERVAL '30 days'",
+    )
+    .execute(conn)?;
+    diesel::sql_query(
+        "DELETE FROM auth_device_pairings \
+          WHERE status IN ('consumed', 'claimed', 'denied', 'cancelled', 'expired') \
+            AND updated_at < NOW() - INTERVAL '30 days'",
+    )
+    .execute(conn)?;
     Ok(())
 }
 
-/// Cancel pending requests for one user (optionally only one purpose).
-pub fn cancel_pairings(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    kind: Option<PairingKind>,
-) -> Result<usize, PairingError> {
-    let purpose = kind.map(PairingKind::as_str).unwrap_or("");
-    let updated = diesel::sql_query(
-        "UPDATE auth_device_pairings \
-            SET status = 'cancelled', updated_at = NOW() \
-          WHERE user_id = $1 AND status = 'pending' AND ($2 = '' OR purpose = $2)",
-    )
-    .bind::<SqlUuid, _>(user_id)
-    .bind::<Text, _>(purpose)
-    .execute(conn)
-    .map_err(|_| PairingError::Unavailable)?;
-    Ok(updated)
-}
-
-/// Persist the paired device grant for an issued session token.
-pub fn record_grant(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    pairing_id: Uuid,
-    kind: PairingKind,
-    token: &str,
-    device_label: Option<&str>,
-) -> Result<Uuid, String> {
-    let id = Uuid::new_v4();
-    let token_hash = hash_token(token);
-    let scopes = match kind {
-        PairingKind::FreeAi => json!(["free-router"]),
-        PairingKind::Login => json!(["login-session"]),
-    };
-    let label = normalize_label(device_label);
-    diesel::sql_query(
-        "INSERT INTO auth_device_grants \
-         (id, user_id, pairing_id, purpose, device_label, token_hash, scopes, created_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())",
-    )
-    .bind::<SqlUuid, _>(id)
-    .bind::<SqlUuid, _>(user_id)
-    .bind::<SqlUuid, _>(pairing_id)
-    .bind::<Text, _>(kind.as_str())
-    .bind::<Nullable<Text>, _>(label.as_deref())
-    .bind::<Text, _>(&token_hash)
-    .bind::<Jsonb, _>(&scopes)
-    .execute(conn)
-    .map_err(|error| format!("device grant insert: {error}"))?;
-    Ok(id)
-}
-
-/// Active paired-device grants for Settings.
-pub fn list_grants(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-) -> Result<Vec<DeviceGrant>, String> {
-    let rows = diesel::sql_query(
-        "SELECT id, purpose, device_label, scopes, created_at, last_seen_at, expires_at \
-           FROM auth_device_grants \
-          WHERE user_id = $1 AND revoked_at IS NULL \
-            AND (expires_at IS NULL OR expires_at > NOW()) \
-          ORDER BY created_at DESC LIMIT 50",
-    )
-    .bind::<SqlUuid, _>(user_id)
-    .load::<GrantRow>(conn)
-    .map_err(|error| format!("device grant list: {error}"))?;
-    Ok(rows
-        .into_iter()
-        .map(|row| DeviceGrant {
-            id: row.id,
-            purpose: row.purpose,
-            device_label: row.device_label,
-            scopes: row.scopes,
-            created_at: row.created_at,
-            last_seen_at: row.last_seen_at,
-            expires_at: row.expires_at,
-        })
-        .collect())
-}
-
-/// Revoke one grant owned by `user_id`; returns its purpose when revoked.
-pub fn revoke_grant(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    grant_id: Uuid,
-) -> Result<Option<String>, PairingError> {
-    let row = diesel::sql_query(
-        "UPDATE auth_device_grants SET revoked_at = NOW() \
-          WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING purpose",
-    )
-    .bind::<SqlUuid, _>(grant_id)
-    .bind::<SqlUuid, _>(user_id)
-    .get_result::<PurposeRow>(conn)
-    .optional()
-    .map_err(|_| PairingError::Unavailable)?;
-    Ok(row.map(|r| r.purpose))
-}
-
-/// Revoke all active grants for a user (optionally scoped to one purpose).
-pub fn revoke_grants(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    kind: Option<PairingKind>,
-) -> Result<usize, PairingError> {
-    let purpose = kind.map(PairingKind::as_str).unwrap_or("");
-    let updated = diesel::sql_query(
-        "UPDATE auth_device_grants SET revoked_at = NOW() \
-          WHERE user_id = $1 AND revoked_at IS NULL AND ($2 = '' OR purpose = $2)",
-    )
-    .bind::<SqlUuid, _>(user_id)
-    .bind::<Text, _>(purpose)
-    .execute(conn)
-    .map_err(|_| PairingError::Unavailable)?;
-    Ok(updated)
-}
-
-/// True when a token belongs to a grant that was revoked or expired. Tokens
-/// without a device grant (ordinary browser sessions) are unaffected.
-pub fn grant_is_revoked(conn: &mut PgConnection, token_hash: &str) -> Result<bool, String> {
-    let row = diesel::sql_query(
-        "SELECT EXISTS( \
-            SELECT 1 FROM auth_device_grants \
-             WHERE token_hash = $1 \
-               AND (revoked_at IS NOT NULL OR (expires_at IS NOT NULL AND expires_at <= NOW())) \
-         ) AS revoked",
-    )
-    .bind::<Text, _>(token_hash)
-    .get_result::<RevokedRow>(conn)
-    .optional()
-    .map_err(|error| format!("device grant revocation lookup: {error}"))?;
-    Ok(row.is_some_and(|row| row.revoked))
-}
-
-/// Update last_seen_at for a paired device when it reconnects.
-pub fn touch_grant(conn: &mut PgConnection, token_hash: &str) {
-    let _ = diesel::sql_query(
-        "UPDATE auth_device_grants SET last_seen_at = NOW() \
-          WHERE token_hash = $1 AND revoked_at IS NULL",
-    )
-    .bind::<Text, _>(token_hash)
-    .execute(conn);
-}
+pub use super::grants::{
+    device_label, grant_is_revoked, issue_login_token, issue_relay_tokens, issue_token,
+    list_grants, record_grant, refresh_relay_tokens, revoke_grant, revoke_grants, touch_grant,
+    validate_relay_token, validate_token,
+};
+pub use super::requests::{
+    active_pairing, active_request, approve_request, cancel_pairings, cancel_request,
+    clear_active_requests, claim_pairing, claim_request, create_pairing, create_request,
+    deny_pairing, deny_request, latest_request,
+};
 
 #[cfg(test)]
 mod tests {
@@ -492,33 +235,26 @@ mod tests {
         assert_ne!(hash_pairing_code("PAIR-LOGN-4638"), "PAIR-LOGN-4638");
         assert_eq!(hash_pairing_code("").len(), 64);
         assert_eq!(hash_token("session-token").len(), 64);
+        assert_eq!(hash_secret("SECRET"), hash_code("secret"));
     }
 
     #[test]
-    fn generated_codes_are_twelve_scannable_characters() {
-        let code = generate_code();
-        assert_eq!(code.len(), 14);
-        assert_eq!(normalize_code(&code).len(), 12);
-        assert_eq!(format_code(&normalize_code(&code)), code);
-    }
-
-    #[test]
-    fn labels_strip_control_characters_and_bound_length() {
-        let label = normalize_label(Some("Phone\u{0000}\nBrowser")).unwrap_or_default();
-        assert_eq!(label, "PhoneBrowser");
-        assert_eq!(normalize_label(Some("   ")), None);
-        assert_eq!(normalize_label(Some(&"a".repeat(200))).map(|v| v.len()), Some(120));
-    }
-
-    #[test]
-    fn sql_migration_stores_hashes_and_revocation_columns() {
-        let sql = include_str!("../../../../migrations/7.2.6-auth-device-pairings/up.sql");
-        assert!(sql.contains("auth_device_pairings"));
-        assert!(sql.contains("auth_device_grants"));
-        assert!(sql.contains("code_hash VARCHAR(64) NOT NULL UNIQUE"));
-        assert!(sql.contains("token_hash VARCHAR(64) NOT NULL UNIQUE"));
-        assert!(sql.contains("revoked_at TIMESTAMPTZ NULL"));
-        assert!(sql.contains("expires_at TIMESTAMPTZ NOT NULL"));
-        assert!(sql.contains("WHERE status = 'pending'"));
+    fn sql_migrations_store_hashes_metadata_and_revocation_columns() {
+        let base = include_str!("../../../../migrations/7.2.6-auth-device-pairings/up.sql");
+        let extension =
+            include_str!("../../../../migrations/7.2.6-auth-device-pairings-tokens/up.sql");
+        for sql in [base, extension] {
+            assert!(sql.contains("auth_device_pairings"));
+            assert!(sql.contains("auth_device_grants"));
+            assert!(sql.contains("code_hash VARCHAR(64) NOT NULL UNIQUE"));
+            assert!(sql.contains("token_hash VARCHAR(64) NOT NULL UNIQUE"));
+            assert!(sql.contains("revoked_at TIMESTAMPTZ NULL"));
+            assert!(sql.contains("expires_at TIMESTAMPTZ NOT NULL")
+                || sql.contains("refresh_expires_at TIMESTAMPTZ NULL"));
+        }
+        assert!(extension.contains("refresh_token_hash VARCHAR(64) NULL"));
+        assert!(extension.contains("device_platform VARCHAR(120)"));
+        assert!(base.contains("WHERE status = 'pending'"));
+        assert!(extension.contains("WHERE status IN ('pending', 'approved')"));
     }
 }

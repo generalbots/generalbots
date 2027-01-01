@@ -154,6 +154,10 @@ pub use self::weba::*;
 pub mod vault;
 pub use self::vault::*;
 
+// #4638 — canonical durable device pairing requests and paired-device grants.
+pub mod device_pairing_tables;
+pub use self::device_pairing_tables::*;
+
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

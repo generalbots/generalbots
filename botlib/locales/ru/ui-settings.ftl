@@ -1387,6 +1387,12 @@ settings-pair-device-claimed = Устройство сопряжено. На д�
 settings-pair-device-error = Не удалось создать код сопряжения: { $error }
 settings-pair-device-unavailable = Сопряжение сейчас недоступно.
 settings-pair-device-qr-alt = QR-код для сопряжения устройства
+settings-pair-device-cancel = Отменить запрос
+settings-pair-device-approved = Запрос подтверждён. Ожидание другого устройства.
+settings-pair-device-denied = Запрос на сопряжение отклонён.
+settings-pair-device-cancelled = Запрос на сопряжение отменён.
+settings-pair-device-request-device = Запрашивающее устройство: { $device }
+settings-pair-device-purpose = Назначение: { $purpose }
 
 # Settings MVP: app permissions, directory policy, account preferences (#4773)
 settings-app-permissions-title = Разрешения приложений

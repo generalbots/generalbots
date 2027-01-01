@@ -51,8 +51,10 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             "/api/auth/unified-login".into(),
             // Browser extension pairing: the extension posts a short-lived
             // one-time code (verified and consumed by the handler) and has no
-            // session cookie or CSRF token to present.
+            // session cookie or CSRF token to present. Refresh uses the same
+            // credential-in-body pattern.
             "/api/ai-accounts/free/pair".into(),
+            "/api/ai-accounts/free/pair/refresh".into(),
             // #4853 — anonymous share-link viewers post bounded open/slide-enter
             // analytics for the deck named by an unguessable capability token;
             // the handler validates the live link and rate-limits, and the
@@ -149,6 +151,10 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             // #4638 — confirmation-screen denial consumes the same one-time code
             // and never mints a session; keep it same-origin fenced below.
             "/api/auth/pair/deny".into(),
+            // #4638 — extension pairing/refresh carry credentials in the body or
+            // Authorization header; browser-origin calls remain same-origin.
+            "/api/ai-accounts/free/pair".into(),
+            "/api/ai-accounts/free/pair/refresh".into(),
             // #2815 — the logout exemption is only honoured for a request
             // whose Origin/Referer is the same host, so another site cannot
             // force a sign-out or probe the cookie's scope.
