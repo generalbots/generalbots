@@ -489,6 +489,12 @@
     } else if (lower.indexOf("idempotency") >= 0) {
       result.code = "idempotency_reused";
       result.message = "This upgrade attempt was already used for another subscription.";
+    } else if (lower.indexOf("settlement") >= 0) {
+      result.code = "settlement_required";
+      result.message = "Payment confirmation is required before Standard can be activated. Your previous plan remains active.";
+    } else if (lower.indexOf("trial voucher") >= 0) {
+      result.code = "trial_voucher_required";
+      result.message = "A recorded trial voucher is required before starting a Standard trial. Your previous plan remains active.";
     } else if (lower.indexOf("expired") >= 0) {
       result.code = "quote_expired";
       result.message = "Quote expired; refresh the quote before retrying.";
@@ -539,7 +545,6 @@
       subscription_id: subscription.id || subscription.subscription_id,
       expected_revision: subscription.revision,
       quote_id: quote.quote_id,
-      quote_expires_at: quote.valid_until || quote.expires_at || null,
       idempotency_key: String(idempotencyKey || ""),
       term: normalizePeriod(quote.period || fallback.period),
       currency: String(quote.currency || fallback.currency || "usd").toUpperCase()

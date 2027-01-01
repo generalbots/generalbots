@@ -23,8 +23,22 @@ cannot identify one matching active or trial subscription, it leaves the
 plan unchanged. Check the workspace and ask your provider to confirm the
 subscription before trying again.
 
-Choose **Stay on Free** to dismiss the invitation and return keyboard focus
-to **New bot**. Cloud can remember that
+Confirming **Upgrade to Standard** first creates a server-priced quote from
+the selected seller's published offer revision. The quote records the seller,
+offer revision, plan/SKU, monthly or yearly term, currency, amount and expiry
+in PostgreSQL; Cloud ignores browser-supplied prices or expiry hints, and an
+expired or mismatched quote is refused. A trial starts only after a recorded
+trial voucher exists for that quote. A paid upgrade becomes active only after
+a recorded payment settlement confirms the quoted amount and currency; a
+declined or missing settlement leaves the previous plan active. Retrying the
+same upgrade with the same idempotency key in the same workspace replays the
+stored receipt even after a server restart, while reusing that key for another
+subscription is refused. Only the selected subscription moves to Standard:
+existing Standard subscriptions, other subscriptions, bots, Drive data,
+invoices and quotas stay unchanged. The upgrade request requires a verified
+signed-in workspace session and the normal CSRF protection.
+
+Choose **Stay on Free** to dismiss the invitation. Cloud can remember that
 choice in this browser when it can identify your account, organization and
 the published offer revision. A different offer or a new revision can appear
 again. If Cloud cannot confirm a single monthly price, open **Compare Standard**

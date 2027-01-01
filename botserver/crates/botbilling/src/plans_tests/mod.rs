@@ -128,3 +128,4 @@ mod comparison;
 mod limits;
 mod standard_upgrade;
 mod upgrade_downgrade;
+mod upgrade_store;

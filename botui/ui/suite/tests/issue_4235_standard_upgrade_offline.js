@@ -233,13 +233,16 @@ assert.strictEqual(payload.plan_id, "standard");
 assert.strictEqual(payload.subscription_id, sub.id);
 assert.strictEqual(payload.expected_revision, sub.revision);
 assert.strictEqual(payload.quote_id, quote.quote_id);
-assert.strictEqual(payload.quote_expires_at, quote.valid_until);
+assert.ok(!Object.prototype.hasOwnProperty.call(payload, "quote_expires_at"),
+  "client must not send a trusted quote expiry hint");
 assert.strictEqual(payload.idempotency_key, key1);
 assert.strictEqual(payload.term, "monthly");
 assert.strictEqual(payload.currency, "USD");
 
 // Error classification keeps the previous plan and never claims success.
 assert.strictEqual(C.classifyUpgradeError(409, { error: "Payment was declined" }).code, "payment_declined");
+assert.strictEqual(C.classifyUpgradeError(409, { error: "Payment settlement confirmation is required before activating Standard" }).code, "settlement_required");
+assert.strictEqual(C.classifyUpgradeError(409, { error: "A recorded trial voucher is required before starting a Standard trial" }).code, "trial_voucher_required");
 assert.strictEqual(C.classifyUpgradeError(409, { error: "Quote expired" }).code, "quote_expired");
 assert.strictEqual(C.classifyUpgradeError(409, { error: "Subscription changed in another tab" }).reload, true);
 assert.strictEqual(C.classifyUpgradeError(404, { error: "Subscription not found for this account" }).code, "subscription_missing");
@@ -322,6 +325,9 @@ const billingUi = read("botserver/crates/botbilling/src/billing_ui/handle_subscr
 const billingUiMod = read("botserver/crates/botbilling/src/billing_ui/mod.rs");
 const billingAdmin = read("botserver/crates/botbilling/src/billing_admin/handle_subscription_upgrade.rs");
 const upgradePolicy = read("botserver/crates/botbilling/src/plans/upgrade.rs");
+const upgradeStore = read("botserver/crates/botbilling/src/plans/upgrade_store.rs");
+const upgradeMigration = read("botserver/migrations/7.2.6-billing-standard-upgrade/up.sql");
+const billingSchema = read("botschema/src/billing/upgrade.rs");
 
 for (const needle of [
   'id="plan-review"',
@@ -391,11 +397,32 @@ assert.match(billingUiMod, /pub\(crate\) struct UpgradeRequest/);
 assert.match(billingUi, /perform_subscription_upgrade/);
 assert.match(billingUi, /"A server-priced quote_id is required"/);
 assert.match(billingUi, /EmptyIdempotencyKey/);
-assert.match(billingUi, /lookup_receipt/);
-assert.match(billingUi, /store_receipt/);
+assert.match(billingUi, /load_upgrade_receipt/);
+assert.match(billingUi, /insert_upgrade_receipt/);
+assert.match(billingUi, /load_durable_quote/);
+assert.match(billingUi, /load_upgrade_evidence/);
+assert.match(billingUi, /verify_quote_against_published_offer/);
 assert.match(billingUi, /updated_at\.eq\(expected_revision\)/);
+assert.ok(!/OnceLock|HashMap/.test(billingUi), "upgrade receipts must be durable PostgreSQL, not process-local");
 assert.match(billingAdmin, /crate::billing_ui::perform_subscription_upgrade/);
 assert.match(upgradePolicy, /QuoteMismatch/);
+assert.match(upgradePolicy, /TrialVoucherRequired/);
+assert.match(upgradePolicy, /SettlementRequired/);
+assert.match(upgradePolicy, /PaymentDeclined/);
+assert.match(upgradeStore, /persist_quote_snapshot/);
+assert.match(upgradeStore, /verify_offer_revision_payload/);
+assert.match(upgradeStore, /load_upgrade_evidence/);
+assert.match(upgradeStore, /insert_upgrade_receipt/);
+assert.match(billingUi, /branch_from_jwt/);
+assert.ok(!/get_bot_context/.test(billingUi), "upgrade writes must not fall back to a default branch");
+assert.match(upgradeMigration, /billing_subscription_quotes/);
+assert.match(upgradeMigration, /billing_subscription_quote_evidence/);
+assert.match(upgradeMigration, /PRIMARY KEY \(branch_id, idempotency_key\)/);
+assert.match(upgradeMigration, /trial_voucher/);
+assert.match(upgradeMigration, /settlement_confirmed/);
+assert.match(upgradeMigration, /settlement_declined/);
+assert.match(billingSchema, /billing_subscription_quotes/);
+assert.match(billingSchema, /billing_subscription_upgrade_receipts/);
 assert.match(read("botserver/crates/botbilling/src/plans_tests/standard_upgrade.rs"), /upgrade_requires_a_non_nil_server_quote_id/);
 
 // All ten catalogs carry the new compare/upgrade copy.

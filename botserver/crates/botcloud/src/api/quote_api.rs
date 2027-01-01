@@ -200,6 +200,15 @@ pub(crate) async fn create_quote(
         now,
     })
     .map_err(|error| (StatusCode::BAD_REQUEST, format!("quote rejected: {error:?}")))?;
+    // Durable PostgreSQL quote snapshot: the Standard upgrade handler loads
+    // this row by quote_id and never trusts browser-provided prices/expiry.
+    botbilling::plans::persist_quote_snapshot(&mut conn, &quote).map_err(|error| {
+        tracing::error!("Failed to persist durable quote snapshot: {error}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "quote could not be persisted".to_string(),
+        )
+    })?;
     let quote = {
         let mut service = global_quote_service().lock().map_err(|_| {
             (StatusCode::INTERNAL_SERVER_ERROR, "quote service unavailable".to_string())
@@ -241,7 +250,18 @@ pub(crate) async fn get_quote(
         })?;
         service.get_quote(quote_id).cloned()
     };
-    let quote = quote.ok_or_else(|| (StatusCode::NOT_FOUND, "quote not found".to_string()))?;
+    let quote = match quote {
+        Some(quote) => quote,
+        None => botbilling::plans::load_quote_snapshot(&mut conn, quote_id)
+            .map_err(|error| {
+                tracing::error!("Failed to load durable quote snapshot: {error}");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "quote could not be loaded".to_string(),
+                )
+            })?
+            .ok_or_else(|| (StatusCode::NOT_FOUND, "quote not found".to_string()))?,
+    };
     if quote.customer_account_branch_id != account_branch {
         return Err((StatusCode::FORBIDDEN, "quote belongs to another account".to_string()));
     }

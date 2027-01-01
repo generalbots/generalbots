@@ -1,13 +1,13 @@
 use super::*;
 use crate::api_models::{bd, BillingRecurring};
 use crate::plans::{
-    canonical_plan_id, display_label_for_plan, plan_standard_upgrade, ActivationBasis,
-    StandardUpgradeDecision, StandardUpgradeRequest, SubscriptionSnapshot, UpgradeRejection,
+    canonical_plan_id, display_label_for_plan, load_durable_quote, load_upgrade_evidence,
+    load_upgrade_receipt, mark_quote_consumed, plan_standard_upgrade, verify_quote_against_published_offer,
+    insert_upgrade_receipt, ActivationBasis, StandardUpgradeDecision, StandardUpgradeRequest,
+    SubscriptionSnapshot, UpgradeEvidence, UpgradeReceipt, UpgradeRejection,
 };
 use crate::BillingPeriod;
 use diesel::OptionalExtension;
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
 
 fn parse_term(value: Option<&str>, fallback: &str) -> BillingPeriod {
     match value
@@ -123,6 +123,15 @@ fn rejection_message(reason: &UpgradeRejection) -> &'static str {
             "Payment was declined; the previous plan remains active"
         }
         UpgradeRejection::TrialDecisionRequired => "Trial eligibility decision is required",
+        UpgradeRejection::TrialVoucherRequired => {
+            "A recorded trial voucher is required before starting a Standard trial"
+        }
+        UpgradeRejection::SettlementRequired => {
+            "Payment settlement confirmation is required before activating Standard"
+        }
+        UpgradeRejection::SettlementMismatch => {
+            "Recorded settlement does not match this quote"
+        }
         UpgradeRejection::QuoteMismatch => "Quote does not match the selected offer",
     }
 }
@@ -133,6 +142,9 @@ fn rejection_status(reason: &UpgradeRejection) -> StatusCode {
         | UpgradeRejection::QuoteExpired { .. }
         | UpgradeRejection::IdempotencyKeyReused { .. }
         | UpgradeRejection::PaymentDeclined
+        | UpgradeRejection::TrialVoucherRequired
+        | UpgradeRejection::SettlementRequired
+        | UpgradeRejection::SettlementMismatch
         | UpgradeRejection::QuoteMismatch => StatusCode::CONFLICT,
         UpgradeRejection::SubscriptionOutsideAccount { .. }
         | UpgradeRejection::SubscriptionIdMismatch => StatusCode::FORBIDDEN,
@@ -147,24 +159,91 @@ fn error_response(status: StatusCode, message: &str) -> (StatusCode, serde_json:
     )
 }
 
-fn idempotency_store(
-) -> &'static Mutex<HashMap<(Uuid, String), (Uuid, serde_json::Value)>> {
-    static STORE: OnceLock<Mutex<HashMap<(Uuid, String), (Uuid, serde_json::Value)>>> =
-        OnceLock::new();
-    STORE.get_or_init(|| Mutex::new(HashMap::new()))
-}
-
-fn lookup_receipt(branch_id: Uuid, key: &str) -> Option<(Uuid, serde_json::Value)> {
-    idempotency_store()
-        .lock()
-        .ok()
-        .and_then(|map| map.get(&(branch_id, key.to_string())).cloned())
-}
-
-fn store_receipt(branch_id: Uuid, key: String, subscription_id: Uuid, response: &serde_json::Value) {
-    if let Ok(mut map) = idempotency_store().lock() {
-        map.insert((branch_id, key), (subscription_id, response.clone()));
+fn replayed_response(receipt: &UpgradeReceipt) -> serde_json::Value {
+    let mut stored = receipt.response.clone();
+    if let Some(object) = stored.as_object_mut() {
+        object.insert("replayed".to_string(), serde_json::Value::Bool(true));
     }
+    stored
+}
+
+fn reuse_response(existing_subscription_id: Uuid) -> (StatusCode, serde_json::Value) {
+    error_response(
+        StatusCode::CONFLICT,
+        rejection_message(&UpgradeRejection::IdempotencyKeyReused {
+            existing_subscription_id,
+        }),
+    )
+}
+
+fn store_already_standard_receipt(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    idempotency_key: &str,
+    subscription_id: Uuid,
+    quote_id: Option<Uuid>,
+    response: &serde_json::Value,
+) -> (StatusCode, serde_json::Value) {
+    match insert_upgrade_receipt(
+        conn,
+        branch_id,
+        idempotency_key,
+        subscription_id,
+        quote_id,
+        "already_standard",
+        response,
+    ) {
+        Ok(true) => (StatusCode::OK, response.clone()),
+        Ok(false) => match load_upgrade_receipt(conn, branch_id, idempotency_key) {
+            Ok(Some(receipt)) => resolve_loaded_receipt(receipt, subscription_id),
+            Ok(None) => error_response(
+                StatusCode::CONFLICT,
+                "Idempotency receipt conflict; reload and retry",
+            ),
+            Err(e) => {
+                tracing::error!("Failed to load upgrade receipt after conflict: {e}");
+                error_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Failed to load upgrade receipt",
+                )
+            }
+        },
+        Err(e) => {
+            tracing::error!("Failed to store upgrade receipt: {e}");
+            error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to store upgrade receipt",
+            )
+        }
+    }
+}
+
+fn resolve_loaded_receipt(
+    receipt: UpgradeReceipt,
+    subscription_id: Uuid,
+) -> (StatusCode, serde_json::Value) {
+    if receipt.subscription_id != subscription_id {
+        return reuse_response(receipt.subscription_id);
+    }
+    (StatusCode::OK, replayed_response(&receipt))
+}
+
+enum ApplyTxError {
+    Diesel(diesel::result::Error),
+    ReceiptConflict,
+}
+
+impl From<diesel::result::Error> for ApplyTxError {
+    fn from(error: diesel::result::Error) -> Self {
+        Self::Diesel(error)
+    }
+}
+
+enum ApplyOutcome {
+    Applied,
+    Replay(serde_json::Value),
+    Reused(Uuid),
+    RevisionConflict,
 }
 
 pub(super) async fn handle_subscription_upgrade(
@@ -178,8 +257,8 @@ pub(super) async fn handle_subscription_upgrade(
 
 /// Single authenticated transition service for in-place Free -> Standard
 /// upgrades (#4235). Both `/api/ui/billing/subscription/upgrade` and the legacy
-/// admin endpoint call this function so routing, validation and idempotency
-/// cannot drift.
+/// admin endpoint call this function so routing, validation and durable
+/// idempotency cannot drift.
 pub(crate) async fn perform_subscription_upgrade(
     state: Arc<BillingApiState>,
     headers: HeaderMap,
@@ -191,7 +270,10 @@ pub(crate) async fn perform_subscription_upgrade(
         .map(str::trim)
         .filter(|key| !key.is_empty())
     {
-        Some(key) => key.to_string(),
+        Some(key) if key.len() <= 255 => key.to_string(),
+        Some(_) => {
+            return error_response(StatusCode::BAD_REQUEST, "Idempotency key is too long")
+        }
         None => {
             return error_response(
                 StatusCode::BAD_REQUEST,
@@ -199,22 +281,23 @@ pub(crate) async fn perform_subscription_upgrade(
             )
         }
     };
-    let quote_id = match req.quote_id.filter(|id| !id.is_nil()) {
-        Some(id) => id,
-        None => {
-            return error_response(
-                StatusCode::BAD_REQUEST,
-                "A server-priced quote_id is required",
-            )
-        }
-    };
+    let quote_id = req.quote_id.filter(|id| !id.is_nil());
 
     let Ok(mut conn) = state.pool.get() else {
         return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Database unavailable");
     };
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| crate::get_bot_context(&state.pool, &state.get_default_bot));
+    // Fail closed: a verified account branch is required. Never fall back to
+    // a default bot branch on an upgrade write.
+    let branch_id = match crate::scope::branch_from_jwt(&headers, &mut conn) {
+        Some(branch_id) if !branch_id.is_nil() => branch_id,
+        _ => {
+            return error_response(
+                StatusCode::UNAUTHORIZED,
+                "A verified account session is required to change the plan",
+            )
+        }
+    };
 
     let Some(canonical) = canonical_plan_id(&req.plan_id) else {
         return error_response(
@@ -251,29 +334,105 @@ pub(crate) async fn perform_subscription_upgrade(
         }
     };
 
-    if let Some((recorded_subscription, mut stored)) =
-        lookup_receipt(branch_id, &idempotency_key)
-    {
-        if recorded_subscription != subscription.id {
+    // Durable PostgreSQL receipt lookup, scoped by both branch and key.
+    match load_upgrade_receipt(&mut conn, branch_id, &idempotency_key) {
+        Ok(Some(receipt)) => return resolve_loaded_receipt(receipt, subscription.id),
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("Failed to load upgrade receipt: {e}");
             return error_response(
-                StatusCode::CONFLICT,
-                rejection_message(&UpgradeRejection::IdempotencyKeyReused {
-                    existing_subscription_id: recorded_subscription,
-                }),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load upgrade receipt",
             );
         }
-        if let Some(object) = stored.as_object_mut() {
-            object.insert("replayed".to_string(), serde_json::Value::Bool(true));
-        }
-        return (StatusCode::OK, stored);
     }
 
-    let config = crate::default_product_config();
-    let Some(plan) = config.plans.get(canonical) else {
+    let snapshot = snapshot_from_recurring(&subscription);
+    if snapshot.is_on_standard() {
+        let response = serde_json::json!({
+            "success": true,
+            "changed": false,
+            "status": "already_standard",
+            "plan_id": "shared",
+            "plan_name": display_label_for_plan("shared"),
+            "subscription_id": subscription.id,
+            "amount_minor": snapshot.amount_minor,
+            "currency": snapshot.currency,
+            "message": "Subscription already uses Standard; no charge or trial was created"
+        });
+        return store_already_standard_receipt(
+            &mut conn,
+            branch_id,
+            &idempotency_key,
+            subscription.id,
+            None,
+            &response,
+        );
+    }
+    let Some(quote_id) = quote_id else {
         return error_response(
             StatusCode::BAD_REQUEST,
-            rejection_message(&UpgradeRejection::UnknownPlan),
+            "A server-priced quote_id is required",
         );
+    };
+
+    // Load the durable server quote by id; all pricing, term, currency and
+    // expiry come from this row, never from client hints or default plans.
+    let durable_quote = match load_durable_quote(&mut conn, quote_id) {
+        Ok(Some(quote)) => quote,
+        Ok(None) => {
+            return error_response(StatusCode::NOT_FOUND, "Quote not found for this account")
+        }
+        Err(e) => {
+            tracing::error!("Failed to load durable upgrade quote: {e}");
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load quote",
+            );
+        }
+    };
+    if durable_quote.customer_account_branch_id != branch_id
+        || (subscription.org_id != Uuid::nil()
+            && durable_quote.customer_account_org_id != subscription.org_id)
+    {
+        return error_response(
+            StatusCode::FORBIDDEN,
+            rejection_message(&UpgradeRejection::QuoteMismatch),
+        );
+    }
+    if Utc::now() >= durable_quote.valid_until {
+        let reason = UpgradeRejection::QuoteExpired {
+            expired_at: durable_quote.valid_until,
+        };
+        return error_response(rejection_status(&reason), rejection_message(&reason));
+    }
+    // Verify the quote against the seller's persisted published offer revision.
+    match verify_quote_against_published_offer(&mut conn, &durable_quote) {
+        Ok(Ok(())) => {}
+        Ok(Err(reason)) => {
+            return error_response(rejection_status(&reason), rejection_message(&reason))
+        }
+        Err(e) => {
+            tracing::error!("Failed to verify published offer for upgrade quote: {e}");
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to verify quote",
+            );
+        }
+    }
+    let server_quote = match durable_quote.to_server_quote() {
+        Ok(quote) => quote,
+        Err(reason) => return error_response(rejection_status(&reason), rejection_message(&reason)),
+    };
+    let evidence: UpgradeEvidence = match load_upgrade_evidence(&mut conn, quote_id, branch_id) {
+        Ok(evidence) => evidence,
+        Err(e) => {
+            tracing::error!("Failed to load upgrade activation evidence: {e}");
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Failed to load settlement evidence",
+            );
+        }
     };
 
     let expected_revision = match req.expected_revision.as_deref() {
@@ -290,27 +449,14 @@ pub(crate) async fn perform_subscription_upgrade(
             )
         }
     };
-    let quote_expires_at = match req.quote_expires_at.as_deref() {
-        Some(raw) => match parse_utc(Some(raw)) {
-            Some(value) => Some(value),
-            None => {
-                return error_response(StatusCode::BAD_REQUEST, "Invalid quote_expires_at")
-            }
-        },
-        None => {
-            return error_response(
-                StatusCode::BAD_REQUEST,
-                "quote_expires_at is required for a server-priced quote",
-            )
-        }
+    let term = match req.term.as_deref() {
+        Some(raw) => parse_term(Some(raw), &subscription.frequency),
+        None => server_quote.term,
     };
-
-    let snapshot = snapshot_from_recurring(&subscription);
-    let term = parse_term(req.term.as_deref(), &subscription.frequency);
     let currency = req
         .currency
         .clone()
-        .unwrap_or_else(|| subscription.currency.clone());
+        .unwrap_or_else(|| server_quote.currency.clone());
     let upgrade_request = StandardUpgradeRequest {
         account_branch_id: branch_id,
         subscription_id: subscription.id,
@@ -319,12 +465,11 @@ pub(crate) async fn perform_subscription_upgrade(
         term,
         currency,
         quote_id: Some(quote_id),
-        quote_expires_at,
         idempotency_key: idempotency_key.clone(),
         now: Utc::now(),
     };
 
-    match plan_standard_upgrade(plan, &snapshot, &upgrade_request) {
+    match plan_standard_upgrade(&snapshot, &upgrade_request, &server_quote, &evidence) {
         StandardUpgradeDecision::AlreadyStandard(continuity) => {
             let response = serde_json::json!({
                 "success": true,
@@ -337,8 +482,14 @@ pub(crate) async fn perform_subscription_upgrade(
                 "currency": continuity.currency,
                 "message": "Subscription already uses Standard; no charge or trial was created"
             });
-            store_receipt(branch_id, idempotency_key, continuity.subscription_id, &response);
-            (StatusCode::OK, response)
+            store_already_standard_receipt(
+                &mut conn,
+                branch_id,
+                &idempotency_key,
+                continuity.subscription_id,
+                Some(quote_id),
+                &response,
+            )
         }
         StandardUpgradeDecision::Rejected(reason) => {
             error_response(rejection_status(&reason), rejection_message(&reason))
@@ -370,55 +521,91 @@ pub(crate) async fn perform_subscription_upgrade(
                     .map(|trial_end| trial_end.date_naive()),
                 _ => subscription.end_date,
             };
-            let updated = diesel::update(
-                billing_recurring::table
-                    .filter(billing_recurring::id.eq(mutation.subscription_id))
-                    .filter(billing_recurring::branch_id.eq(branch_id))
-                    .filter(billing_recurring::updated_at.eq(expected_revision)),
-            )
-            .set((
-                billing_recurring::amount.eq(bd(mutation.amount_minor as f64)),
-                billing_recurring::currency.eq(mutation.currency.clone()),
-                billing_recurring::frequency.eq(frequency),
-                billing_recurring::interval_count.eq(subscription.interval_count),
-                billing_recurring::status.eq(mutation.status.clone()),
-                billing_recurring::description.eq(Some(description)),
-                billing_recurring::next_invoice_date.eq(mutation.next_invoice_at.date_naive()),
-                billing_recurring::end_date.eq(end_date),
-                billing_recurring::plan_key.eq(Some(mutation.to_plan_id.clone())),
-                billing_recurring::updated_at.eq(mutation.new_revision.clone()),
-            ))
-            .execute(&mut conn);
-
-            match updated {
-                Ok(rows) if rows > 0 => {
-                    let response = serde_json::json!({
-                        "success": true,
-                        "changed": true,
-                        "status": "applied",
-                        "plan_id": "shared",
-                        "plan_name": display_label_for_plan("shared"),
-                        "subscription_id": mutation.subscription_id,
-                        "subscription_status": mutation.status,
-                        "amount_minor": mutation.amount_minor,
-                        "currency": mutation.currency,
-                        "next_invoice_at": mutation.next_invoice_at.to_rfc3339(),
-                        "revision": mutation.new_revision.to_rfc3339(),
-                        "message": "Subscription upgraded in place"
-                    });
-                    store_receipt(
+            let response = serde_json::json!({
+                "success": true,
+                "changed": true,
+                "status": "applied",
+                "plan_id": "shared",
+                "plan_name": display_label_for_plan("shared"),
+                "subscription_id": mutation.subscription_id,
+                "subscription_status": mutation.status,
+                "amount_minor": mutation.amount_minor,
+                "currency": mutation.currency,
+                "next_invoice_at": mutation.next_invoice_at.to_rfc3339(),
+                "revision": mutation.new_revision.to_rfc3339(),
+                "message": "Subscription upgraded in place"
+            });
+            let tx_response = response.clone();
+            let outcome = conn.transaction::<ApplyOutcome, ApplyTxError, _>(|tx| {
+                let updated = diesel::update(
+                    billing_recurring::table
+                        .filter(billing_recurring::id.eq(mutation.subscription_id))
+                        .filter(billing_recurring::branch_id.eq(branch_id))
+                        .filter(billing_recurring::updated_at.eq(expected_revision)),
+                )
+                .set((
+                    billing_recurring::amount.eq(bd(mutation.amount_minor as f64)),
+                    billing_recurring::currency.eq(mutation.currency.clone()),
+                    billing_recurring::frequency.eq(frequency),
+                    billing_recurring::interval_count.eq(subscription.interval_count),
+                    billing_recurring::status.eq(mutation.status.clone()),
+                    billing_recurring::description.eq(Some(description.clone())),
+                    billing_recurring::next_invoice_date.eq(mutation.next_invoice_at.date_naive()),
+                    billing_recurring::end_date.eq(end_date),
+                    billing_recurring::plan_key.eq(Some(mutation.to_plan_id.clone())),
+                    billing_recurring::updated_at.eq(mutation.new_revision.clone()),
+                ))
+                .execute(tx)?;
+                if updated > 0 {
+                    if !insert_upgrade_receipt(
+                        tx,
                         branch_id,
-                        idempotency_key,
+                        &idempotency_key,
                         mutation.subscription_id,
-                        &response,
-                    );
-                    (StatusCode::OK, response)
+                        Some(quote_id),
+                        "applied",
+                        &tx_response,
+                    )? {
+                        return Err(ApplyTxError::ReceiptConflict);
+                    }
+                    mark_quote_consumed(tx, quote_id, mutation.new_revision.clone())?;
+                    return Ok(ApplyOutcome::Applied);
                 }
-                Ok(_) => error_response(
+                // A racing writer may have committed the same idempotency key.
+                if let Some(receipt) = load_upgrade_receipt(tx, branch_id, &idempotency_key)? {
+                    if receipt.subscription_id == mutation.subscription_id {
+                        return Ok(ApplyOutcome::Replay(replayed_response(&receipt)));
+                    }
+                    return Ok(ApplyOutcome::Reused(receipt.subscription_id));
+                }
+                Ok(ApplyOutcome::RevisionConflict)
+            });
+
+            match outcome {
+                Ok(ApplyOutcome::Applied) => (StatusCode::OK, response),
+                Ok(ApplyOutcome::Replay(stored)) => (StatusCode::OK, stored),
+                Ok(ApplyOutcome::Reused(existing)) => reuse_response(existing),
+                Ok(ApplyOutcome::RevisionConflict) => error_response(
                     StatusCode::CONFLICT,
                     "Subscription changed in another tab; reload and review the offer",
                 ),
-                Err(e) => {
+                Err(ApplyTxError::ReceiptConflict) => {
+                    match load_upgrade_receipt(&mut conn, branch_id, &idempotency_key) {
+                        Ok(Some(receipt)) => resolve_loaded_receipt(receipt, subscription.id),
+                        Ok(None) => error_response(
+                            StatusCode::CONFLICT,
+                            "Subscription changed in another tab; reload and review the offer",
+                        ),
+                        Err(e) => {
+                            tracing::error!("Failed to load upgrade receipt after conflict: {e}");
+                            error_response(
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "Failed to load upgrade receipt",
+                            )
+                        }
+                    }
+                }
+                Err(ApplyTxError::Diesel(e)) => {
                     tracing::error!("Failed to upgrade subscription: {e}");
                     error_response(
                         StatusCode::INTERNAL_SERVER_ERROR,

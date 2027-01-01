@@ -191,6 +191,19 @@ pub(crate) fn activate_with_partner(
         if updated != 1 {
             return Err("invoice marker update failed".into());
         }
+        if let Some(q) = quote {
+            botbilling::plans::record_settlement_confirmed_evidence(
+                db,
+                q.quote_id,
+                q.customer_account_branch_id,
+                session.id.as_str(),
+                u64::try_from(q.due_now_minor).unwrap_or(0),
+                &q.currency,
+                now,
+                Some(invoice.id),
+                Some(session.id.as_str()),
+            )?;
+        }
         Ok((1, Some(local_subscription_id)))
     })
 }

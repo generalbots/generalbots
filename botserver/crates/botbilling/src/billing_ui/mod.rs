@@ -42,8 +42,6 @@ pub(crate) struct UpgradeRequest {
     #[serde(default)]
     pub(crate) quote_id: Option<Uuid>,
     #[serde(default)]
-    pub(crate) quote_expires_at: Option<String>,
-    #[serde(default)]
     pub(crate) idempotency_key: Option<String>,
     #[serde(default)]
     pub(crate) term: Option<String>,

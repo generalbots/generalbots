@@ -458,6 +458,7 @@ fn quote_trial_collects_only_setup_and_schedules_recurring_price() -> Result<(),
     db.batch_execute("SET search_path TO pg_temp;
         CREATE TEMP TABLE billing_invoices (LIKE public.billing_invoices INCLUDING ALL);
         CREATE TEMP TABLE billing_recurring (LIKE public.billing_recurring INCLUDING ALL);
+        CREATE TEMP TABLE billing_subscription_quote_evidence (LIKE public.billing_subscription_quote_evidence INCLUDING ALL);
         INSERT INTO billing_invoices
         (org_id,branch_id,bot_id,invoice_number,customer_name,issue_date,due_date,total,amount_due,amount_paid,currency,status)
         VALUES (gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'trial','Synthetic',CURRENT_DATE,CURRENT_DATE,4.99,1,0,'USD','draft')")?;

@@ -15,6 +15,7 @@ mod invoices;
 mod joins;
 mod payments;
 mod pos;
+mod upgrade;
 
 pub use alerts::{
     billing_alert_history, billing_grace_periods, billing_notification_preferences,
@@ -36,4 +37,8 @@ pub use payments::{
 pub use pos::{
     pos_sales, pos_sessions, product_price_lists, product_prices, product_promotions,
     product_stock, product_variations,
+};
+pub use upgrade::{
+    billing_subscription_quote_evidence, billing_subscription_quotes,
+    billing_subscription_upgrade_receipts,
 };

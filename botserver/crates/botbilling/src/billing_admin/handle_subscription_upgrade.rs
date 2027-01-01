@@ -41,7 +41,6 @@ pub async fn handle_subscription_upgrade(
         subscription_id: req.subscription_id,
         expected_revision: req.expected_revision,
         quote_id: req.quote_id,
-        quote_expires_at: req.quote_expires_at,
         idempotency_key: req.idempotency_key,
         term: req.term,
         currency: req.currency,

@@ -14,6 +14,10 @@ pub use botschema::billing_quote_items;
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::billing_recurring;
 
+pub use botschema::billing_subscription_quotes;
+pub use botschema::billing_subscription_quote_evidence;
+pub use botschema::billing_subscription_upgrade_receipts;
+
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::billing_tax_rates;
 

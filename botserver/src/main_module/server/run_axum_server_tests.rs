@@ -198,6 +198,8 @@ mod csrf_exemption_tests {
             "/suite/sheet/fragments/charts",
             "/api/catalog",
             "/api/catalog/products",
+            "/api/ui/billing/subscription/upgrade",
+            "/api/billing/subscription/upgrade",
         ] {
             assert!(
                 !manager.is_exempt_path(path),

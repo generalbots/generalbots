@@ -253,9 +253,11 @@ impl PlanManager {
 mod types;
 mod upgrade;
 mod upgrade_flow;
+mod upgrade_store;
 pub use types::*;
 pub use upgrade::*;
 pub use upgrade_flow::*;
+pub use upgrade_store::*;
 
 impl PlanManager {
     pub fn compare_plans(&self, from_plan_id: &str, to_plan_id: &str) -> Option<PlanComparison> {
