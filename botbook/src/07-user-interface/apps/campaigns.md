@@ -32,7 +32,7 @@ Campaigns is the marketing campaign manager in General Bots Suite. Create, sched
 |---------|-------------|
 | Email | HTML templates, attachments, tracking |
 | WhatsApp Business | Cloud API broadcast to list contacts (`whatsapp`); templates in Message Templates; not WhatsApp Channel posts |
-| Social | External social-platform publishing is not available from Campaigns |
+| Social | Shared **Publish to destinations** panel for connected external destinations; recipient-list send stays Email, WhatsApp and Instagram |
 | SMS | Text message campaigns |
 | Push | Browser push notifications |
 
@@ -49,6 +49,8 @@ names and media limits before submitting. Review the receipt for each
 destination and use Retry on a failed receipt to leave successful deliveries
 untouched. Local deterministic test destinations never contact a public
 platform. Recipient-list delivery uses its own controls.
+
+Worker-published destinations are LinkedIn Organic, Threads, Bluesky, Telegram, Google Business Profile, Mastodon, Reddit and Discord. The capability matrix also lists the older Instagram, Facebook Pages, TikTok and YouTube rows, plus Pinterest; destinations without a worker adapter remain queued rather than reporting a false send. WhatsApp Channel publishing, Kwai and organic Snapchat are not destinations (see [WhatsApp Channel](../../06-channels/whatsapp-channel.md) and [Snapchat](../apps/snapchat.md)).
 
 ### Templates
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 "use strict";
-/* #4576 — Campaign Studio docs must not claim external providers it cannot publish to. */
+/* #4576 — Campaign Studio documents its recipient-list channels and the
+ * shared external publishing panel without claiming unsupported destinations. */
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -12,13 +13,22 @@ const ui = read("botui/ui/suite/campaigns/campaigns.html");
 const backend = read("botserver/crates/botmarketing/src/publish.rs");
 const socialRow = docs.match(/\| Social \|([^\n]+)\|/);
 assert.ok(socialRow, "Campaigns Social channel row is documented");
-assert.match(socialRow[1], /External social-platform publishing is not available/,
-  "docs state that external Social publishing is unavailable");
-assert.doesNotMatch(socialRow[1], /LinkedIn|Twitter|Facebook/,
-  "docs do not claim unsupported platform publishing");
+assert.match(socialRow[1], /Publish to destinations/,
+  "docs point Social to the shared publishing panel");
+assert.doesNotMatch(socialRow[1], /not available from Campaigns/,
+  "docs no longer claim external publishing is unavailable");
+assert.match(docs, /### External publishing destinations/,
+  "Campaigns BotBook documents the shared destination panel");
+assert.match(docs, /Worker-published destinations are LinkedIn Organic, Threads, Bluesky,\s+Telegram, Google Business Profile, Mastodon, Reddit and Discord/,
+  "BotBook lists the implemented worker destinations");
+assert.match(docs, /destinations without a worker adapter remain queued/,
+  "BotBook states the honest queued limitation");
+assert.match(docs, /WhatsApp Channel publishing, Kwai and organic\s+Snapchat are not destinations/,
+  "unsupported providers are not advertised as destinations");
 for (const channel of ["email", "whatsapp", "instagram"]) {
   assert.ok(ui.includes(`data-publish-channel="${channel}"`), `${channel} is offered in the publish UI`);
 }
+assert.ok(ui.includes("campaigns-publishing.js"), "Campaigns mounts the shared publishing panel");
 assert.match(backend, /vec!\["email"\.into\(\), "whatsapp"\.into\(\), "instagram"\.into\(\)\]/,
-  "default multi-channel send agrees with current UI scope");
+  "default recipient-list send agrees with the current list channels");
 console.log("issue 4576 Campaigns external social scope: PASS");

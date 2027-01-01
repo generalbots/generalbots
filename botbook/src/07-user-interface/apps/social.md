@@ -16,7 +16,9 @@ The community filter applies to reading only. It does not join the community or 
 
 Choose the destination and audience in the inline composer before publishing. Drafts are saved by destination in local browser storage. A local draft is not a scheduled post. Check the receipt for each destination before retrying a failed publication.
 
-**No external social-channel publishing in this composer.** The inline composer targets General Bots communities.
+The inline composer posts only to General Bots communities. It does not join an external network or schedule a post. External social and broadcast destinations use the **Publish to destinations** panel beside the inline composer, shared with Campaigns and Video review. Connect a destination in **Integrations** (Vault-backed credentials) and select one or more destinations. Each destination gets its own receipt with remote id/permalink, attempts and idempotency key; retry only a failed destination. Unsupported media is rejected clearly.
+
+Worker-published destinations are LinkedIn Organic, Threads, Bluesky, Telegram, Google Business Profile, Mastodon, Reddit and Discord. Older Instagram, Facebook Pages, TikTok, YouTube and Pinterest rows remain in the capability matrix until their worker adapters exist; selecting one does not produce a false send. WhatsApp Channel, Kwai and organic Snapchat are not offered.
 
 ## Review analytics and announcements
 
