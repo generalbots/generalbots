@@ -2,6 +2,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { matches, summary, verifiedRows } = require("../js/cloud-invoices.js");
+const fs = require("node:fs");
+const invoicePage = fs.readFileSync(require.resolve("../invoices.html"), "utf8");
 const row = { number: "INV-A", status: "open", currency: "USD", total: "0.10", amount_due: "0.10" };
 const data = { branch_scoped: true, invoices: [row] };
 
@@ -10,6 +12,13 @@ test("rejects legacy unscoped responses and missing invoice fields", () => {
   assert.equal(verifiedRows({ invoices: [row] }), false);
   assert.equal(verifiedRows({ ...data, invoices: [{}] }), false);
   assert.equal(verifiedRows({ ...data, invoices: [] }), true);
+});
+
+test("invoice table has a localized accessible name and scoped column headers", () => {
+  assert.match(invoicePage, /<table[^>]*data-i18n-aria-label="cloud-invoices-title"/);
+  const headers = [...invoicePage.matchAll(/<th\b([^>]*)>/g)];
+  assert.equal(headers.length, 5);
+  assert.ok(headers.every(([, attributes]) => /\bscope="col"/.test(attributes)));
 });
 
 test("filter buttons distinguish outstanding, overdue and settled invoices", () => {
