@@ -80,5 +80,8 @@ async function load({ response, quote = Quote, fetchError = false }) {
       assert(new RegExp(`^${key} = .+`, "m").test(catalog), `${locale} has ${key}`);
     }
   }
+  const cloudUi = fs.readFileSync(path.join(ROOT, "botserver/crates/botcloud/src/cloud_ui.rs"), "utf8");
+  assert.ok(cloudUi.includes("format_minor(offer.price_cents"), "signup offer fragment formats minor units by currency");
+  assert.ok(!/offer\.price_cents as f64 \/ 100\.0/.test(cloudUi), "signup offers do not assume two decimal places");
   console.log("issue_4226_offers: all checks passed");
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -175,7 +175,12 @@ fn render_offer_option(
             .normalized_period()
             .unwrap_or_else(|_| "monthly".to_string()),
     );
-    let amount = offer.price_cents as f64 / 100.0;
+    let formatted = botbilling::commerce::format_minor(offer.price_cents, &offer.currency)
+        .unwrap_or_else(|_| "—".to_string());
+    let (amount, currency_label) = match formatted.rsplit_once(' ') {
+        Some((amount, code)) => (escape_html(amount), escape_html(code)),
+        None => (escape_html(&formatted), currency.clone()),
+    };
     format!(
         "<label class=\"signup-offer-option\" data-offer=\"{handle}\">\
          <input type=\"radio\" name=\"offer\" value=\"{handle}\"{checked} \
@@ -183,7 +188,7 @@ fn render_offer_option(
            data-offer-revision=\"{revision}\" data-price-cents=\"{price_cents}\" \
            data-currency=\"{currency}\" data-billing-period=\"{period}\">\
          <span class=\"plan-option-name\">{display_name}</span>\
-         <span class=\"plan-option-price\">{currency} {amount:.2}/{period}</span>\
+         <span class=\"plan-option-price\">{currency_label} {amount}/{period}</span>\
          </label>",
         checked = if selected { " checked" } else { "" },
         revision = offer.revision,
