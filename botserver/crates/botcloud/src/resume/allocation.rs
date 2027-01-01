@@ -10,7 +10,8 @@
 use chrono::{DateTime, Utc};
 use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid};
+use diesel::sql_types::{BigInt, Bool, Nullable, Text as SqlText, Timestamptz, Uuid as SqlUuid};
+use diesel::Connection;
 use diesel::RunQueryDsl;
 use uuid::Uuid;
 
@@ -311,11 +312,21 @@ fn allocate_inner(
         .ok_or_else(|| "signup attempt disappeared after allocation".to_string())
 }
 
+#[derive(QueryableByName)]
+struct OwnerMembershipStateRow {
+    #[diesel(sql_type = Bool)]
+    member: bool,
+    #[diesel(sql_type = Bool)]
+    user_present: bool,
+}
+
 /// Ensure the verified signup owner has an explicit organization membership.
 ///
 /// Cloud plan user counts and admin checks resolve `user_organizations`; the
 /// xrm_contacts attribution alone is not a seat. This is idempotent so retries
-/// and verified-login reconciliation converge on one owner row.
+/// and verified-login reconciliation converge on one owner row. The check and
+/// insert run in one Users entitlement transaction: concurrent last-seat
+/// signups serialize on the advisory lock and only the winner owns a seat.
 pub(crate) fn ensure_owner_membership(
     conn: &mut PgConnection,
     attempt: &AttemptRow,
@@ -330,18 +341,46 @@ pub(crate) fn ensure_owner_membership(
     else {
         return Ok(());
     };
-    diesel::sql_query(
-        "INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at) \
-         SELECT $1, $2, 'owner', \
-                NOT EXISTS (SELECT 1 FROM user_organizations WHERE user_id = $1), $3 \
-         WHERE EXISTS (SELECT 1 FROM users WHERE id = $1) \
-           AND NOT EXISTS ( \
-               SELECT 1 FROM user_organizations WHERE user_id = $1 AND org_id = $2)",
-    )
-    .bind::<SqlUuid, _>(user_id)
-    .bind::<SqlUuid, _>(org_id)
-    .bind::<Timestamptz, _>(Utc::now())
-    .execute(conn)
+    ensure_owner_membership_for(conn, user_id, org_id, attempt.branch_id)
+}
+
+pub(crate) fn ensure_owner_membership_for(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    org_id: Uuid,
+    branch_id: Option<Uuid>,
+) -> Result<(), String> {
+    use botbilling::entitlements::{
+        assert_org_entitlement_tx, lock_org_entitlement_tx, EntitlementError,
+        EntitlementResource,
+    };
+    conn.transaction::<(), EntitlementError, _>(|tx| {
+        lock_org_entitlement_tx(tx, org_id, EntitlementResource::Users)?;
+        let state = diesel::sql_query(
+            "SELECT EXISTS(SELECT 1 FROM user_organizations WHERE user_id = $1 AND org_id = $2) AS member, \
+                    EXISTS(SELECT 1 FROM users WHERE id = $1) AS user_present",
+        )
+        .bind::<SqlUuid, _>(user_id)
+        .bind::<SqlUuid, _>(org_id)
+        .get_result::<OwnerMembershipStateRow>(tx)?;
+        if state.member || !state.user_present {
+            return Ok(());
+        }
+        assert_org_entitlement_tx(tx, org_id, branch_id, EntitlementResource::Users)?;
+        diesel::sql_query(
+            "INSERT INTO user_organizations (user_id, org_id, role, is_default, joined_at) \
+             SELECT $1, $2, 'owner', \
+                    NOT EXISTS (SELECT 1 FROM user_organizations WHERE user_id = $1), $3 \
+             WHERE EXISTS (SELECT 1 FROM users WHERE id = $1) \
+               AND NOT EXISTS ( \
+                   SELECT 1 FROM user_organizations WHERE user_id = $1 AND org_id = $2)",
+        )
+        .bind::<SqlUuid, _>(user_id)
+        .bind::<SqlUuid, _>(org_id)
+        .bind::<Timestamptz, _>(Utc::now())
+        .execute(tx)?;
+        Ok(())
+    })
     .map_err(|error| format!("signup owner membership: {error}"))?;
     Ok(())
 }

@@ -1,5 +1,6 @@
 use crate::plans::canonical_plan_id;
 use crate::{default_product_config, LimitValue, PlanLimits};
+use serde::Serialize;
 use std::fmt;
 
 pub const FREE_PLAN_KEY: &str = "free";
@@ -9,7 +10,8 @@ pub const UPGRADE_PLAN_KEY: &str = "shared";
 pub const UPGRADE_URL: &str = "/cloud/plans?plan=shared";
 
 /// Resource families governed by organization plan limits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EntitlementResource {
     Bots,
     Users,

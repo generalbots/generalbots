@@ -1,6 +1,7 @@
 use super::*;
 use crate::default_product_config;
 use crate::LimitValue;
+use uuid::Uuid;
 
 #[test]
 fn explicit_plan_key_cannot_be_spoofed_by_description_or_amount() {
@@ -206,4 +207,63 @@ fn pinned_limits_count_reservations_without_reinterpreting_the_partner_key() {
         assert!(available.allowed);
         assert_eq!(available.remaining, Some(1));
     }
+}
+
+#[test]
+fn overage_report_renders_operator_lines_and_serializes_json() {
+    let org = Uuid::from_u128(0x4651_0001);
+    let branch = Uuid::from_u128(0x4651_0002);
+    let report = EntitlementReconciliationReport {
+        orgs_scanned: 3,
+        overages: vec![
+            EntitlementOverage {
+                org_id: org,
+                branch_id: Some(branch),
+                plan_id: "free".to_string(),
+                resource: EntitlementResource::Bots,
+                used: 3,
+                plan_limit: Some(1),
+            },
+            EntitlementOverage {
+                org_id: org,
+                branch_id: None,
+                plan_id: "free".to_string(),
+                resource: EntitlementResource::KbDocuments,
+                used: 2,
+                plan_limit: Some(1),
+            },
+        ],
+        plan_reviews: vec![PlanReviewIssue {
+            org_id: org,
+            branch_id: None,
+            subscription_id: None,
+            reason: "missing_plan_key".to_string(),
+            description: Some("Mystery".to_string()),
+        }],
+        cleared_overages: 1,
+        cleared_plan_reviews: 2,
+    };
+    let text = report.operator_report();
+    assert!(text.contains(
+        "orgs_scanned=3 overages=2 plan_reviews=1 cleared_overages=1 cleared_plan_reviews=2"
+    ));
+    assert!(text.contains(&format!(
+        "org={org} branch={branch} plan=free resource=bots used=3 limit=1 excess=2"
+    )));
+    assert!(text.contains(&format!(
+        "org={org} branch=org plan=free resource=kb_documents used=2 limit=1 excess=1"
+    )));
+    assert!(text.contains("plan_review org="));
+    assert!(text.contains("reason=missing_plan_key description=Mystery"));
+    assert_eq!(report.overages[0].excess(), 2);
+    assert_eq!(report.overages[1].excess(), 1);
+    assert_eq!(format_overage_report(&report.overages).lines().count(), 3);
+
+    let json = report.overage_report_json();
+    assert_eq!(json["orgs_scanned"], serde_json::json!(3));
+    assert_eq!(json["overages"][0]["resource"], serde_json::json!("bots"));
+    assert_eq!(json["overages"][0]["plan_limit"], serde_json::json!(1));
+    assert_eq!(json["overages"][1]["resource"], serde_json::json!("kb_documents"));
+    assert_eq!(json["plan_reviews"][0]["reason"], serde_json::json!("missing_plan_key"));
+    assert_eq!(json["cleared_plan_reviews"], serde_json::json!(2));
 }

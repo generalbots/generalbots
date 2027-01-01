@@ -36,3 +36,6 @@ mod tests;
 
 #[cfg(test)]
 mod capacity_tests;
+
+#[cfg(test)]
+mod owner_membership_tests;

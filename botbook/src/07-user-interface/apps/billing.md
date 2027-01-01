@@ -102,6 +102,27 @@ to Free or unlimited capacity. Provider staff define the structured
 policy and its SHA-256 on each offer, and load the publication/pin audit
 entries from the workspace Products panel.
 
+## Plan entitlement overages
+
+The entitlement reconciliation job runs at boot and every 15 minutes. It
+recomputes each organization's plan identity from the explicit `plan_key`,
+counts bots, users, workspaces, apps and knowledge-base documents (including
+legacy KB rows), and persists over-limit organizations in
+`organization_entitlement_overages` as grandfathered rows so they cannot add
+another unit. Missing or unknown contract plan keys are recorded in
+`entitlement_plan_review` for operator follow-up instead of being guessed from
+the free-text description.
+
+When overages or plan reviews exist, the job emits a warning log line
+`entitlement_reconciliation ...` followed by one stable line per row:
+`org=<uuid> branch=<uuid|org> plan=<plan> resource=<key> used=<n> limit=<n|unlimited> excess=<n>`
+and `plan_review org=<uuid> branch=<uuid|org> subscription=<uuid|none> reason=<reason> description=<text>`.
+Operators can also read the persisted list through
+`botbilling::entitlements::list_entitlement_overages_with_pool` and serialize a
+reconciliation result with `overage_report_json` or render it with
+`operator_report`. A later run clears rows that are back within limits, and
+re-running the job is idempotent.
+
 ## AI subscription usage and credits
 
 Seller AI offers publish immutable rate revisions. A customer subscription

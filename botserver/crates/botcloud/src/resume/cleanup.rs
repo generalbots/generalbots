@@ -210,7 +210,7 @@ fn mark_directory_identity_cleaned(
     reason: &str,
     now: DateTime<Utc>,
 ) -> Result<(), String> {
-    diesel::sql_query(
+    let affected = diesel::sql_query(
         "UPDATE signup_attempts SET directory_identity_owned = false, \
          cleanup_error = NULL, updated_at = $3 \
          WHERE id = $1 AND directory_user_id = $2 AND directory_identity_owned = true",
@@ -220,6 +220,9 @@ fn mark_directory_identity_cleaned(
     .bind::<Timestamptz, _>(now)
     .execute(conn)
     .map_err(|e| format!("signup directory cleanup mark: {e}"))?;
+    if affected == 0 {
+        return Ok(());
+    }
     insert_audit(
         conn,
         attempt_id,

@@ -16,11 +16,12 @@ use diesel::deserialize::QueryableByName;
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Nullable, Text, Uuid as SqlUuid};
 use diesel::OptionalExtension;
+use serde::Serialize;
 use uuid::Uuid;
 
 const NIL_ORG: &str = "00000000-0000-0000-0000-000000000000";
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct EntitlementOverage {
     pub org_id: Uuid,
     pub branch_id: Option<Uuid>,
@@ -30,7 +31,7 @@ pub struct EntitlementOverage {
     pub plan_limit: Option<u64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct PlanReviewIssue {
     pub org_id: Uuid,
     pub branch_id: Option<Uuid>,
@@ -39,13 +40,89 @@ pub struct PlanReviewIssue {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct EntitlementReconciliationReport {
     pub orgs_scanned: usize,
     pub overages: Vec<EntitlementOverage>,
     pub plan_reviews: Vec<PlanReviewIssue>,
     pub cleared_overages: usize,
     pub cleared_plan_reviews: usize,
+}
+
+fn branch_label(branch_id: Option<Uuid>) -> String {
+    branch_id
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| "org".to_string())
+}
+
+fn limit_label(plan_limit: Option<u64>) -> String {
+    plan_limit
+        .map(|limit| limit.to_string())
+        .unwrap_or_else(|| "unlimited".to_string())
+}
+
+impl EntitlementOverage {
+    pub fn excess(&self) -> u64 {
+        self.plan_limit
+            .and_then(|limit| self.used.checked_sub(limit))
+            .unwrap_or(0)
+    }
+}
+
+/// Render overages as stable single-line operator entries. No secrets or
+/// customer names are included, only organization/branch ids and plan usage.
+pub fn format_overage_report(overages: &[EntitlementOverage]) -> String {
+    let mut output = format!("entitlement_overages count={}", overages.len());
+    for overage in overages {
+        output.push_str(&format!(
+            "\norg={} branch={} plan={} resource={} used={} limit={} excess={}",
+            overage.org_id,
+            branch_label(overage.branch_id),
+            overage.plan_id,
+            overage.resource.key(),
+            overage.used,
+            limit_label(overage.plan_limit),
+            overage.excess(),
+        ));
+    }
+    output
+}
+
+impl EntitlementReconciliationReport {
+    /// Operator-readable summary with every overage and plan-review reason.
+    pub fn operator_report(&self) -> String {
+        let mut output = format!(
+            "entitlement_reconciliation orgs_scanned={} overages={} plan_reviews={} cleared_overages={} cleared_plan_reviews={}",
+            self.orgs_scanned,
+            self.overages.len(),
+            self.plan_reviews.len(),
+            self.cleared_overages,
+            self.cleared_plan_reviews
+        );
+        if !self.overages.is_empty() {
+            output.push('\n');
+            output.push_str(&format_overage_report(&self.overages));
+        }
+        for review in &self.plan_reviews {
+            output.push_str(&format!(
+                "\nplan_review org={} branch={} subscription={} reason={} description={}",
+                review.org_id,
+                branch_label(review.branch_id),
+                review
+                    .subscription_id
+                    .map(|id| id.to_string())
+                    .unwrap_or_else(|| "none".to_string()),
+                review.reason,
+                review.description.as_deref().unwrap_or(""),
+            ));
+        }
+        output
+    }
+
+    /// Machine-readable report for an operator tool or API response.
+    pub fn overage_report_json(&self) -> serde_json::Value {
+        serde_json::to_value(self).unwrap_or(serde_json::Value::Null)
+    }
 }
 
 #[derive(QueryableByName)]
@@ -287,14 +364,30 @@ pub fn reconcile_entitlements(
     Ok(report)
 }
 
-/// Pool wrapper for boot/admin reconciliation jobs.
+/// Pool wrapper for boot/admin reconciliation jobs. When overages or
+/// unresolved plan reviews exist, the full operator report is logged so the
+/// persisted list is visible without a separate admin route.
 pub fn reconcile_entitlements_with_pool(
     pool: &botlib::db_pool::DbPool,
 ) -> Result<EntitlementReconciliationReport, EntitlementError> {
     let mut conn = pool
         .get()
         .map_err(|error| EntitlementError::Database(format!("DB pool error: {error}")))?;
-    reconcile_entitlements(&mut conn)
+    let report = reconcile_entitlements(&mut conn)?;
+    if !report.overages.is_empty() || !report.plan_reviews.is_empty() {
+        tracing::warn!(target: "entitlements", "{}", report.operator_report());
+    }
+    Ok(report)
+}
+
+/// Pool wrapper for the persisted grandfather list used by operator tooling.
+pub fn list_entitlement_overages_with_pool(
+    pool: &botlib::db_pool::DbPool,
+) -> Result<Vec<EntitlementOverage>, EntitlementError> {
+    let mut conn = pool
+        .get()
+        .map_err(|error| EntitlementError::Database(format!("DB pool error: {error}")))?;
+    list_entitlement_overages(&mut conn)
 }
 
 /// Read the persisted grandfather list for reporting.
