@@ -221,36 +221,65 @@ pub(super) fn ensure_bootstrap_defaults(
             .unwrap_or(DEFAULT_BRANCH_ID);
 
     #[cfg(feature = "billing")]
-    let default_bot_allowed = match botbilling::entitlements::assert_org_entitlement_tx(
-        &mut conn,
-        actual_org_id,
-        Some(actual_branch_id),
-        botbilling::entitlements::EntitlementResource::Bots,
-    ) {
-        Ok(_) => true,
-        Err(error) => {
-            warn!("Default bot not created: {}", error);
-            false
-        }
+    let default_bot_result = {
+        use diesel::Connection;
+        use diesel::OptionalExtension;
+        conn.transaction::<(), botbilling::entitlements::EntitlementError, _>(|tx| {
+            #[derive(diesel::QueryableByName)]
+            struct ExistingDefaultBot {
+                #[diesel(sql_type = diesel::sql_types::Bool)]
+                is_active: bool,
+            }
+            let existing_active = sql_query(
+                "SELECT COALESCE(is_active, true) AS is_active FROM bots \
+                 WHERE id = $1 AND org_id = $2 AND branch_id = $3 FOR UPDATE",
+            )
+            .bind::<diesel::sql_types::Uuid, _>(DEFAULT_BOT_ID)
+            .bind::<diesel::sql_types::Uuid, _>(actual_org_id)
+            .bind::<diesel::sql_types::Uuid, _>(actual_branch_id)
+            .get_result::<ExistingDefaultBot>(tx)
+            .optional()
+            .map_err(botbilling::entitlements::EntitlementError::from)?
+            .is_some_and(|bot| bot.is_active);
+            if !existing_active {
+                botbilling::entitlements::assert_org_entitlement_tx(
+                    tx,
+                    actual_org_id,
+                    Some(actual_branch_id),
+                    botbilling::entitlements::EntitlementResource::Bots,
+                )?;
+            }
+            sql_query(format!(
+                "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
+                                   is_active, created_at, updated_at, llm_provider, llm_config, \
+                                   context_provider, context_config, is_public) \
+                 VALUES ('{botid}', 'default', 'default', '{oid}', '{bid}', true, \
+                         true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
+                 ON CONFLICT (slug) DO NOTHING",
+                botid = DEFAULT_BOT_ID,
+                oid = actual_org_id,
+                bid = actual_branch_id
+            ))
+            .execute(tx)
+            .map_err(botbilling::entitlements::EntitlementError::from)?;
+            Ok(())
+        })
     };
     #[cfg(not(feature = "billing"))]
-    let default_bot_allowed = true;
-    if default_bot_allowed {
-        if let Err(e) = sql_query(format!(
-            "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
-                               is_active, created_at, updated_at, llm_provider, llm_config, \
-                               context_provider, context_config, is_public) \
-             VALUES ('{botid}', 'default', 'default', '{oid}', '{bid}', true, \
-                     true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
-             ON CONFLICT (slug) DO NOTHING",
-            botid = DEFAULT_BOT_ID,
-            oid = actual_org_id,
-            bid = actual_branch_id
-        ))
-        .execute(&mut conn)
-        {
-            warn!("Failed to insert default bot: {}", e);
-        }
+    let default_bot_result = sql_query(format!(
+        "INSERT INTO bots (id, name, slug, org_id, branch_id, is_default_for_branch, \
+                           is_active, created_at, updated_at, llm_provider, llm_config, \
+                           context_provider, context_config, is_public) \
+         VALUES ('{botid}', 'default', 'default', '{oid}', '{bid}', true, \
+                 true, NOW(), NOW(), 'openai', '{{}}', 'openai', '{{}}', false) \
+         ON CONFLICT (slug) DO NOTHING",
+        botid = DEFAULT_BOT_ID,
+        oid = actual_org_id,
+        bid = actual_branch_id
+    ))
+    .execute(&mut conn);
+    if let Err(error) = default_bot_result {
+        warn!("Default bot not created: {}", error);
     }
 
     info!("Default tenant, organization, branch, and bot ensured");
