@@ -135,6 +135,7 @@ pub async fn get_provider_timeline(
         query.provider,
         query.customer,
         query.limit,
+        None,
     )?;
     Ok(Json(data))
 }
@@ -166,6 +167,7 @@ pub async fn get_account_saas_activity(
         Some(provider_org_id),
         Some(customer_org_id),
         Some(200),
+        Some(account_id),
     )?;
     Ok(Json(data))
 }

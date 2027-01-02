@@ -156,22 +156,24 @@ fn load_customers(
     conn: &mut PgConnection,
     provider_org_id: Uuid,
     operating_branch_id: Option<Uuid>,
+    account_id: Option<Uuid>,
 ) -> Result<Vec<Value>, ProviderTimelineError> {
     let rows = diesel::sql_query(
         "SELECT l.customer_org_id, l.entity_id AS xrm_account_id, \
-                COALESCE(o.name::text, l.metadata->>'customer_name', 'Customer') AS name, \
+                COALESCE(NULLIF(btrim(a.name), ''), o.name::text, l.metadata->>'customer_name', 'Customer') AS name, \
                 l.metadata->>'owner' AS owner_label, u.email AS owner_email, l.created_at \
            FROM provider_commercial_links l \
            LEFT JOIN organizations o ON o.org_id = l.customer_org_id \
-           LEFT JOIN xrm_accounts a ON a.id = l.entity_id \
+           LEFT JOIN xrm_accounts a ON a.id = l.entity_id AND a.branch_id = l.provider_branch_id \
            LEFT JOIN users u ON u.id = a.owner_id \
           WHERE l.provider_org_id = $1 \
             AND l.provider_branch_id IS NOT DISTINCT FROM $2 \
-            AND l.link_kind = 'account' \
+            AND l.link_kind = 'account' AND ($3::uuid IS NULL OR l.entity_id = $3) \
           ORDER BY name ASC, l.created_at DESC LIMIT 200",
     )
     .bind::<DieselUuid, _>(provider_org_id)
     .bind::<Nullable<DieselUuid>, _>(operating_branch_id)
+    .bind::<Nullable<DieselUuid>, _>(account_id)
     .load::<CustomerRow>(conn)
     .map_err(|error| {
         log::warn!("XRM provider timeline customers lookup failed: {error}");
@@ -307,6 +309,7 @@ pub fn build_response(
     provider_org_id: Option<Uuid>,
     customer_org_id: Option<Uuid>,
     limit: Option<i64>,
+    account_id: Option<Uuid>,
 ) -> Result<Value, ProviderTimelineError> {
     let providers: Vec<Value> = grants.iter().map(provider_json).collect();
     let selected = match provider_org_id {
@@ -340,7 +343,7 @@ pub fn build_response(
         .map(|event| event_json(event, selected, permissions))
         .collect();
     let customers = if selected.allows(Scope::CustomersSearch) {
-        load_customers(conn, selected.provider_org_id, selected.operating_branch_id)?
+        load_customers(conn, selected.provider_org_id, selected.operating_branch_id, account_id)?
     } else {
         Vec::new()
     };

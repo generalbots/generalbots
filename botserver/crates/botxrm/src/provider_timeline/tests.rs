@@ -196,6 +196,7 @@ fn provider_timeline_isolates_events_customers_and_reviews() -> Result<(), Box<d
     let buyer = Uuid::new_v4();
     for (org, location, customer) in [
         (seller, branch, buyer),
+        (seller, branch, Uuid::new_v4()),
         (seller, Uuid::new_v4(), Uuid::new_v4()),
         (Uuid::new_v4(), branch, Uuid::new_v4()),
     ] {
@@ -206,7 +207,7 @@ fn provider_timeline_isolates_events_customers_and_reviews() -> Result<(), Box<d
              VALUES ($1,$2,$3,gen_random_uuid(),gen_random_uuid()::text,'billing','paid',NOW())",
             "INSERT INTO pg_temp.provider_commercial_links
              (provider_org_id,provider_branch_id,customer_org_id,relationship_key,link_kind,entity_id)
-             VALUES ($1,$2,$3,'same','account',gen_random_uuid())",
+             VALUES ($1,$2,$3,'customer:' || $3::text,'account',$3)",
             "INSERT INTO pg_temp.provider_review_items
              (provider_org_id,provider_branch_id,customer_org_id,kind,summary)
              VALUES ($1,$2,$3,'test','same')",
@@ -228,7 +229,13 @@ fn provider_timeline_isolates_events_customers_and_reviews() -> Result<(), Box<d
         default_currency: Some("USD".to_string()),
         timezone: Some("UTC".to_string()),
     };
-    let result = super::query::build_response(conn, &[grant], Some(seller), None, None)
+    let grants = [grant];
+    let overview = super::query::build_response(conn, &grants, Some(seller), None, None, None)
+        .map_err(|_| "provider overview failed")?;
+    assert_eq!(overview["customers"].as_array().ok_or("expected customers")?.len(), 2);
+    let result = super::query::build_response(
+        conn, &grants, Some(seller), Some(buyer), None, Some(buyer),
+    )
         .map_err(|_| "timeline query failed")?;
     for key in ["customers", "timeline", "review_items"] {
         let rows = result[key].as_array().ok_or("expected rows")?;
