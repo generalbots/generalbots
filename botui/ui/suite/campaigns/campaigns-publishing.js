@@ -69,6 +69,23 @@
     }
 
     var controller = null;
+    // Keep destination choices while the publish modal is closed. The shared
+    // controller resets its selection during prepare(), so scope the snapshot
+    // here by campaign to avoid carrying choices to a different campaign.
+    var selectionByCampaign = Object.create(null);
+
+    function campaignKey(sourceId) {
+        return String(sourceId == null ? "" : sourceId).trim();
+    }
+
+    function rememberSelection(sourceId) {
+        var key = campaignKey(sourceId);
+        if (!key || !controller || controller.state.sourceId !== key) return;
+        if (controller.state.botId) {
+            selectionByCampaign[controller.state.botId + ":" + key] = Object.assign({}, controller.state.selection || {});
+        }
+    }
+
     if (window.GBPublishing) {
         controller = window.GBPublishing.create({
             prefix: "campaigns-publishing",
@@ -100,8 +117,14 @@
     async function preparePublishing(sourceId) {
         var section = ensureSection();
         if (!section || !controller) return;
+        rememberSelection(controller.state.sourceId);
+        var key = decodeURIComponent(campaignKey(sourceId));
         controller.mount(section);
-        await controller.prepare(decodeURIComponent(String(sourceId || "")));
+        await controller.prepare(key);
+        if (controller.state.botId && controller.state.sourceId === key) {
+            controller.state.selection = Object.assign({}, selectionByCampaign[controller.state.botId + ":" + key] || {});
+            controller.render();
+        }
     }
 
     var actions = studio.actions || (studio.actions = {});
