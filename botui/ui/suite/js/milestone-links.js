@@ -257,9 +257,13 @@
 
   function loadKeyResultData(state) {
     if (!state.keyResultId) { state.data = null; return Promise.resolve(); }
-    var url = "/api/goals/key-results/" + encodeURIComponent(state.keyResultId) + "/milestones";
-    if (state.projectId) url += "?project_id=" + encodeURIComponent(state.projectId);
+    var keyResultId = state.keyResultId;
+    var projectId = state.projectId;
+    var generation = ++state.keyResultLoadGeneration;
+    var url = "/api/goals/key-results/" + encodeURIComponent(keyResultId) + "/milestones";
+    if (projectId) url += "?project_id=" + encodeURIComponent(projectId);
     return request(url).then(function (row) {
+      if (generation !== state.keyResultLoadGeneration || keyResultId !== state.keyResultId || projectId !== state.projectId) return;
       state.data = row || {};
       state.mode = row.measurement_mode || "evidence_only";
       state.preview = row.preview || null;
@@ -322,7 +326,7 @@
       candidates: null, data: null, projectLinks: [],
       selected: {}, evidenceRef: {},
       mode: "evidence_only", criteria: "", approver: "",
-      preview: null, status: "", kind: "", saving: false
+      preview: null, status: "", kind: "", saving: false, keyResultLoadGeneration: 0
     };
     element.__gbMilestoneState = state;
     if (!element.__gbMilestoneBound) {
