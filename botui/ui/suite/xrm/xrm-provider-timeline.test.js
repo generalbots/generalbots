@@ -114,18 +114,33 @@ checks.push("all ten locale catalogs contain new timeline keys");
 function node(tag) {
   return {
     tag, childNodes: [],
-    appendChild(child) { this.childNodes.push(child); }
+    appendChild(child) { this.childNodes.push(child); return child; },
+    removeChild(child) { this.childNodes.splice(this.childNodes.indexOf(child), 1); },
+    get firstChild() { return this.childNodes[0] || null; }
   };
 }
 const browser = { GBProviderWorkspace: model, __xrmProviderPanelScript: true };
 require("vm").runInNewContext(timeline, {
   window: browser, document: { addEventListener() {}, createElement: node }, URLSearchParams
 });
+const revokedSection = node("section");
+revokedSection.appendChild(node("ol")).appendChild(node("li"));
+revokedSection.appendChild(node("a"));
+browser.GBXrmTimelineUi.showAccessDenied(revokedSection, 403);
+check("revocation clears previously rendered timeline and links", revokedSection.childNodes.length === 2 &&
+  revokedSection.childNodes.every(child => child.tag !== "ol" && child.tag !== "a") &&
+  revokedSection.childNodes[1].textContent.includes("do not have access"));
+const expiredSection = node("section");
+expiredSection.appendChild(node("li"));
+browser.GBXrmTimelineUi.showAccessDenied(expiredSection, 401);
+check("expired session clears content and shows sign-in state", expiredSection.childNodes.length === 2 &&
+  expiredSection.childNodes[1].textContent.includes("Sign in"));
+
 function render(links) {
   const list = node("ol");
   browser.GBXrmTimelineUi.renderEntries(list, [{
     kind: "payment_settled", offer_revision: "<r7>", source: "checkout", links
-  }], "", "", "seller-a");
+  }], "", "", {provider_org_id: "seller-a", operating_branch_id: "branch-1"});
   return list.childNodes[0].childNodes;
 }
 const billing = "/suite/billing/billing.html?org=a&org_id=seller-a&branch_id=branch-1";
@@ -140,6 +155,9 @@ assert.deepStrictEqual(allowed.find(n => n.tag === "div").childNodes.map(n => n.
 checks.push("three seller-scoped Suite targets");
 for (const quote of [null, "/\\example.invalid", invoiceUrl,
   quoteUrl.replace("org_id=seller-a", "org_id=seller-b"),
+  quoteUrl.replace("branch-1", "branch-2"),
+  quoteUrl + "&branch_id=branch-2",
+  quoteUrl + "&document=2",
   quoteUrl.replace("document_kind=quote", "document_kind=invoice"),
   billing + "&document=1"]) {
   check("omit invalid or mismatched link", !render({quote}).some(n => n.tag === "div"));

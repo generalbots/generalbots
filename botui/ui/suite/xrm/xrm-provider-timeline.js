@@ -55,6 +55,15 @@
         while (node && node.firstChild) node.removeChild(node.firstChild);
     }
 
+    function showAccessDenied(section, statusCode) {
+        clear(section);
+        section.appendChild(element("h4", "lead-detail-subtitle", t("xrm-provider-timeline-title", "Customer timeline")));
+        section.appendChild(element("p", "saas-activity-status is-error",
+            statusCode === 401
+                ? t("xrm-provider-signin", "Sign in to view the selling-organization timeline.")
+                : t("xrm-provider-access-denied", "You do not have access to this selling-organization timeline.")));
+    }
+
     function eventLabel(kind) {
         var key = EVENT_KEYS[kind];
         return key ? t(key, kind) : t("xrm-event-unknown", String(kind || "").replace(/_/g, " "));
@@ -77,7 +86,12 @@
         var path = key === "serviceUrl" ? "/suite/xrm/xrm.html" : "/suite/billing/billing.html";
         if (!provider || !href.startsWith(path + "?")) return null;
         var params = new URLSearchParams(href.slice(path.length + 1));
-        if (params.get("org_id") !== provider || !params.get("branch_id")) return null;
+        if (!provider.provider_org_id || !provider.operating_branch_id ||
+            params.get("org_id") !== provider.provider_org_id ||
+            params.get("branch_id") !== provider.operating_branch_id) return null;
+        for (var name of ["org", "org_id", "branch_id", "view", "document", "document_kind"]) {
+            if (params.getAll(name).length > 1) return null;
+        }
         if (key === "serviceUrl") {
             if (params.get("view") !== "accounts") return null;
         } else {
@@ -146,7 +160,7 @@
         var frag = document.createDocumentFragment();
         frag.appendChild(element("h4", "lead-detail-subtitle", t("xrm-provider-timeline-title", "Customer timeline")));
         var list = element("ol", "saas-activity-list");
-        renderEntries(list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", data.selected_provider.provider_org_id);
+        renderEntries(list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", data.selected_provider);
         frag.appendChild(list);
         if (data.incomplete_sync) {
             frag.appendChild(element("p", "saas-activity-status is-error", t("xrm-provider-incomplete", "Synchronization is incomplete. Review the items below.")));
@@ -186,12 +200,7 @@
             if (!data || !active(panel, version, accountId) || !section.isConnected) return;
             section.removeAttribute("aria-busy");
             if (data.accessDenied) {
-                clear(section);
-                section.appendChild(element("h4", "lead-detail-subtitle", t("xrm-provider-timeline-title", "Customer timeline")));
-                section.appendChild(element("p", "saas-activity-status is-error",
-                    data.accessDenied === 401
-                        ? t("xrm-provider-signin", "Sign in to view the selling-organization timeline.")
-                        : t("xrm-provider-access-denied", "You do not have access to this selling-organization timeline.")));
+                showAccessDenied(section, data.accessDenied);
                 return;
             }
             if (!data.selected_provider || !data.selected_provider.provider_org_id || !data.selected_customer_org_id) {
@@ -217,7 +226,7 @@
 
     window.GBXrmTimelineUi = {
         t: t, headers: headers, request: request, element: element, clear: clear,
-        timeNode: timeNode, renderEntries: renderEntries
+        timeNode: timeNode, renderEntries: renderEntries, showAccessDenied: showAccessDenied
     };
 
     if (!window.__xrmProviderTimelineBound) {
@@ -304,7 +313,7 @@
     if (!window.__xrmProviderPanelScript) {
         window.__xrmProviderPanelScript = true;
         var script = document.createElement("script");
-        script.src = "/suite/xrm/xrm-provider-panel.js?v=2";
+        script.src = "/suite/xrm/xrm-provider-panel.js?v=3";
         script.async = true;
         (document.head || document.documentElement).appendChild(script);
     }

@@ -163,7 +163,7 @@
         }
         renderCounts(state.counts, data.counts);
         renderReview(state.review, data, root, panel);
-        ui.renderEntries(state.list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", selected.provider_org_id);
+        ui.renderEntries(state.list, Array.isArray(data.timeline) ? data.timeline : [], "xrm-provider-empty", "No commercial events recorded yet.", selected);
         setStatus(panel, "", false);
         panel.removeAttribute("aria-busy");
     }
