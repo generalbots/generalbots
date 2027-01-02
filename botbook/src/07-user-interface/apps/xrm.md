@@ -28,6 +28,10 @@ activity. The timeline shows the offer revision and source when available.
 Changing sellers clears the previous activity. Check the seller and customer
 again before retrying an event.
 
+The account panel shows only the selected customer’s events. The seller
+overview can show all customers. If the server denies access to an account
+timeline, XRM clears the old activity and checks your seller access again.
+
 If the timeline is unavailable, ask the branch administrator to verify the
 account’s commercial link. Editing the account’s custom fields cannot change
 which customer’s activity appears.

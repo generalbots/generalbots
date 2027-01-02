@@ -167,4 +167,7 @@ check("service link requires matching seller org", !render({service: service.rep
   .some(n => n.tag === "div"));
 check("account scope comes from the server", timeline.includes('"/saas-activity"') &&
   !timeline.includes("fields.provider_org_id") && !timeline.includes("fields.customer_org_id"));
+check("denied detail revalidates the containing overview",
+  timeline.includes('new CustomEvent("xrm:provider-access-denied", { bubbles: true })') &&
+  /root\.addEventListener\("xrm:provider-access-denied"[\s\S]*?loadPanel\(root, panel, "", ""\)/.test(panel));
 console.log("PASS " + checks.length + " checks");

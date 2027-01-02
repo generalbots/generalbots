@@ -280,6 +280,12 @@
         refresh.addEventListener("click", function () {
             loadPanel(root, panel, panel.__state.providerId, panel.__state.customerId);
         });
+        root.addEventListener("xrm:provider-access-denied", function () {
+            // A detail denial can follow revocation while the overview is still open.
+            // Drop the old rows and re-check which sellers are still available.
+            fillSelect(providerSelect, [], "");
+            loadPanel(root, panel, "", "");
+        });
         nav.parentNode.insertBefore(panel, nav.nextSibling);
         loadPanel(root, panel, "", "");
     }

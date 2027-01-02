@@ -96,6 +96,12 @@
         if (grid === 'campaigns') {
             var list = document.getElementById('xrmCampaignsList');
             if (list && window.htmx) htmx.trigger(list, 'load');
+        } else if (entity === 'lead' || entity === 'deal' || entity === 'opportunity') {
+            // Deals and Opportunities are two views over the same xrm_deals
+            // rows. Refresh both so an edit from either view cannot leave the
+            // other view showing an older title, value, stage, or owner.
+            window.reloadXrmGrid('deals');
+            window.reloadXrmGrid('opportunities');
         } else if (grid) {
             window.reloadXrmGrid(grid);
         }

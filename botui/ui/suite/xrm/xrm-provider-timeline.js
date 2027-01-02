@@ -201,6 +201,7 @@
             section.removeAttribute("aria-busy");
             if (data.accessDenied) {
                 showAccessDenied(section, data.accessDenied);
+                section.dispatchEvent(new CustomEvent("xrm:provider-access-denied", { bubbles: true }));
                 return;
             }
             if (!data.selected_provider || !data.selected_provider.provider_org_id || !data.selected_customer_org_id) {
@@ -313,7 +314,7 @@
     if (!window.__xrmProviderPanelScript) {
         window.__xrmProviderPanelScript = true;
         var script = document.createElement("script");
-        script.src = "/suite/xrm/xrm-provider-panel.js?v=3";
+        script.src = "/suite/xrm/xrm-provider-panel.js?v=4";
         script.async = true;
         (document.head || document.documentElement).appendChild(script);
     }
