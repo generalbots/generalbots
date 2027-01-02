@@ -33,7 +33,7 @@ fn require_before(source: &str, first: &str, second: &str, label: &str) {
 fn vacancy_cards_and_pipeline_fit_the_hr_frame() {
     let html = read("botui/ui/suite/hr/hr.html");
     require(&html, "/suite/hr/hr-recruitment.css?v=2", "mobile stylesheet linked");
-    require(&html, "/suite/hr/hr-frame.css?v=5", "frame stylesheet cache busted");
+    require(&html, "/suite/hr/hr-frame.css?v=6", "frame stylesheet cache busted");
     require_before(
         &html,
         "/suite/hr/modules/04a_recruitment_modal.js?",
@@ -145,6 +145,23 @@ fn vacancy_dialog_stays_reachable_and_returns_to_the_list() {
         &css,
         ".modal-overlay .modal :is(button, input, select, textarea):focus-visible",
         "dialog controls keep visible focus",
+    );
+
+    let publication = read("botui/ui/suite/hr/modules/04_recruitment_public.js");
+    require(
+        &publication,
+        "document.querySelectorAll('#jobList .btn-view')",
+        "publication editor can restore focus to the selected vacancy",
+    );
+    require(
+        &publication,
+        "button.getAttribute('data-id') === String(id)",
+        "focus restoration matches the selected vacancy rather than list order",
+    );
+    require(
+        &publication,
+        "{ returnFocus: returnFocus }",
+        "publication editor gives its selected vacancy back focus on close",
     );
 }
 

@@ -55,6 +55,13 @@ function openPublicationModal(id) {
     return;
   }
   const editing = job.visibility === 'public';
+  // This editor replaces the details dialog, so its active element will be
+  // disconnected before close. Return to the View control for this vacancy.
+  const returnFocus = Array.prototype.find.call(
+    document.querySelectorAll('#jobList .btn-view'),
+    function (button) { return button.getAttribute('data-id') === String(id); }
+  ) || (document.activeElement && document.activeElement !== document.body
+    ? document.activeElement : null);
   const workModes = ['onsite', 'hybrid', 'remote'].map(function (value) {
     return option(value, workModeLabel(value), job.work_mode);
   }).join('');
@@ -116,7 +123,7 @@ function openPublicationModal(id) {
 </div>
 </form>
 </div>`;
-  const modal = createModal('hrPublicationModal', html, { returnFocus: document.activeElement });
+  const modal = createModal('hrPublicationModal', html, { returnFocus: returnFocus });
   const form = modal.overlay.querySelector('#hrPublicationForm');
   if (!form) return;
   const fields = {
