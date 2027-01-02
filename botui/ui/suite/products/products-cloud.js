@@ -54,6 +54,22 @@
             return String(amount) + " " + code;
         }
     }
+    function toMinorAmount(amount, currency) {
+        const code = String(currency || "").trim().toUpperCase();
+        const text = String(amount == null ? "" : amount).trim();
+        if (!code || !/^\d+(?:\.\d+)?$/.test(text)) return null;
+        let digits;
+        try {
+            digits = new Intl.NumberFormat(undefined, { style: "currency", currency: code }).resolvedOptions().maximumFractionDigits;
+        } catch (_) { return null; }
+        const parts = text.split(".");
+        const fraction = (parts[1] || "").replace(/0+$/, "");
+        if (fraction.length > digits) return null;
+        const whole = parts[0].replace(/^0+(?=\d)/, "");
+        const scale = BigInt(Math.pow(10, digits));
+        const minor = BigInt(whole) * scale + BigInt((fraction + "0".repeat(digits)).slice(0, digits) || "0");
+        return minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
+    }
     function status(message) {
         const node = byId("products-cloud-status");
         if (node) node.textContent = message || "";
@@ -260,6 +276,20 @@
         if (!draft.offer_code || !draft.public_name || !draft.sku || !draft.product_id || !draft.price_list_id || !draft.price_list_item_id || !draft.entitlement_plan) {
             status(t("products-cloud-required", "Fill the required offer fields."));
             if (missing.length) reveal(missing[0].id);
+            return;
+        }
+        const priceList = state.lists.find(function (list) { return String(list.id) === draft.price_list_id; });
+        const priceItem = state.items.find(function (item) { return String(item.id) === draft.price_list_item_id; });
+        if (!priceList || String(priceList.currency || "").toUpperCase() !== draft.currency ||
+            !priceItem || (priceItem.product_id && String(priceItem.product_id) !== draft.product_id) ||
+            toMinorAmount(priceItem.price, draft.currency) == null) {
+            const listField = byId("cloud-price-list-id");
+            const itemField = byId("cloud-price-list-item-id");
+            if (!priceList || String(priceList.currency || "").toUpperCase() !== draft.currency) {
+                if (listField) listField.setAttribute("aria-invalid", "true");
+            } else if (itemField) itemField.setAttribute("aria-invalid", "true");
+            status(t("products-cloud-required", "Fill the required offer fields."));
+            reveal(!priceList || String(priceList.currency || "").toUpperCase() !== draft.currency ? "cloud-price-list-id" : "cloud-price-list-item-id");
             return;
         }
         if (!form.reportValidity()) return;

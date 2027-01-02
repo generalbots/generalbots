@@ -23,6 +23,19 @@ assert.strictEqual(formatMinorAmount(399, "JPY"), new Intl.NumberFormat(undefine
 assert.strictEqual(formatMinorAmount(3999, "KWD"), new Intl.NumberFormat(undefined, { style: "currency", currency: "KWD" }).format(3.999));
 assert.strictEqual(formatMinorAmount(null, "USD"), "—");
 assert.strictEqual(formatMinorAmount("invalid", "USD"), "invalid USD", "invalid server amounts remain visible without unsafe numeric coercion");
+const amountSource = source.match(/function toMinorAmount\(amount, currency\) \{[\s\S]*?\n    \}/);
+assert.ok(amountSource, "offer saving validates list prices at currency precision");
+const toMinorAmount = new Function(`${amountSource[0]}; return toMinorAmount;`)();
+assert.strictEqual(toMinorAmount("12.34", "USD"), 1234, "two-decimal price converts to minor units");
+assert.strictEqual(toMinorAmount("12", "JPY"), 12, "zero-decimal currency keeps whole units");
+assert.strictEqual(toMinorAmount("12.345", "KWD"), 12345, "three-decimal currency preserves mills");
+assert.strictEqual(toMinorAmount("12.345", "USD"), null, "excess precision is rejected instead of rounded");
+assert.strictEqual(toMinorAmount("0", "USD"), 0, "free offers remain valid");
+assert.strictEqual(toMinorAmount("12.3400", "USD"), 1234);
+assert.strictEqual(toMinorAmount("-1", "USD"), null, "negative price is rejected");
+assert.strictEqual(toMinorAmount("1e2", "USD"), null, "exponential notation is rejected");
+assert.match(source, /priceList\.currency[^\n]*draft\.currency/);
+assert.match(source, /toMinorAmount\(priceItem\.price, draft\.currency\) == null/);
 assert.match(source, /Final price"\)\) \+ ': ' \+ esc\(formatMinorAmount\(/,
   "preview no longer labels a raw minor-unit integer as the final customer price");
 assert.ok(source.includes("const publishedRevision = result.data.revision.revision;"));
