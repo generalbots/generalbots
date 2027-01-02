@@ -237,6 +237,7 @@ cloud-ai-usage-included-remaining = 残りの含有ユニット
 cloud-ai-usage-unlimited = 無制限の利用枠
 cloud-ai-usage-allowance-unknown = 利用枠の数量は利用できません。
 cloud-ai-usage-prepaid-remaining = 残りの前払いユニット
+cloud-ai-usage-total-remaining = 残りの合計ユニット
 cloud-ai-usage-hard-cap-remaining = 上限までの残りユニット
 cloud-ai-usage-no-hard-cap = ハード上限なし
 cloud-ai-usage-key-platform-fee = 別途プラットフォーム料金が適用されます。

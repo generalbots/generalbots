@@ -239,6 +239,7 @@ cloud-ai-usage-included-remaining = Included units remaining
 cloud-ai-usage-unlimited = Unlimited allowance
 cloud-ai-usage-allowance-unknown = Allowance amount is unavailable.
 cloud-ai-usage-prepaid-remaining = Prepaid units remaining
+cloud-ai-usage-total-remaining = Total units remaining
 cloud-ai-usage-hard-cap-remaining = Hard cap units remaining
 cloud-ai-usage-no-hard-cap = No hard cap
 cloud-ai-usage-key-platform-fee = A separate platform fee applies.

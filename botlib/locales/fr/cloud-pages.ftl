@@ -237,6 +237,7 @@ cloud-ai-usage-included-remaining = Unités incluses restantes
 cloud-ai-usage-unlimited = Quota illimité
 cloud-ai-usage-allowance-unknown = Montant du quota indisponible.
 cloud-ai-usage-prepaid-remaining = Unités prépayées restantes
+cloud-ai-usage-total-remaining = Unités restantes au total
 cloud-ai-usage-hard-cap-remaining = Unités restantes avant le plafond
 cloud-ai-usage-no-hard-cap = Aucun plafond strict
 cloud-ai-usage-key-platform-fee = Des frais de plateforme distincts s’appliquent.

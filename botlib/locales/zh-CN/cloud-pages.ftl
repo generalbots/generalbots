@@ -237,6 +237,7 @@ cloud-ai-usage-included-remaining = 剩余包含单位
 cloud-ai-usage-unlimited = 无限额度
 cloud-ai-usage-allowance-unknown = 额度数量暂不可用。
 cloud-ai-usage-prepaid-remaining = 剩余预付单位
+cloud-ai-usage-total-remaining = 剩余单位总数
 cloud-ai-usage-hard-cap-remaining = 距离硬上限的剩余单位
 cloud-ai-usage-no-hard-cap = 无硬上限
 cloud-ai-usage-key-platform-fee = 另收平台费用。

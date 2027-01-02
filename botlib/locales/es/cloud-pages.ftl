@@ -239,6 +239,7 @@ cloud-ai-usage-included-remaining = Unidades incluidas restantes
 cloud-ai-usage-unlimited = Asignación ilimitada
 cloud-ai-usage-allowance-unknown = El importe de la asignación no está disponible.
 cloud-ai-usage-prepaid-remaining = Unidades prepagadas restantes
+cloud-ai-usage-total-remaining = Unidades totales restantes
 cloud-ai-usage-hard-cap-remaining = Unidades restantes del límite máximo
 cloud-ai-usage-no-hard-cap = Sin límite máximo
 cloud-ai-usage-key-platform-fee = Se aplica una tarifa de plataforma independiente.

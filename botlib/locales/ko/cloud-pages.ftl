@@ -237,6 +237,7 @@ cloud-ai-usage-included-remaining = 남은 포함 단위
 cloud-ai-usage-unlimited = 무제한 한도
 cloud-ai-usage-allowance-unknown = 한도 수량을 확인할 수 없습니다.
 cloud-ai-usage-prepaid-remaining = 남은 선불 단위
+cloud-ai-usage-total-remaining = 총 남은 단위
 cloud-ai-usage-hard-cap-remaining = 상한까지 남은 단위
 cloud-ai-usage-no-hard-cap = 하드 한도 없음
 cloud-ai-usage-key-platform-fee = 별도의 플랫폼 요금이 적용됩니다.

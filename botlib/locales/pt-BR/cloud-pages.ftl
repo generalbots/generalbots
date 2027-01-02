@@ -239,6 +239,7 @@ cloud-ai-usage-included-remaining = Unidades incluídas restantes
 cloud-ai-usage-unlimited = Franquia ilimitada
 cloud-ai-usage-allowance-unknown = O valor da franquia está indisponível.
 cloud-ai-usage-prepaid-remaining = Unidades pré-pagas restantes
+cloud-ai-usage-total-remaining = Total de unidades restantes
 cloud-ai-usage-hard-cap-remaining = Unidades restantes do limite máximo
 cloud-ai-usage-no-hard-cap = Sem limite máximo
 cloud-ai-usage-key-platform-fee = Uma taxa de plataforma separada se aplica.

@@ -259,6 +259,11 @@
       const prepaid = document.createElement('p');
       prepaid.textContent = t('cloud-ai-usage-prepaid-remaining', 'Prepaid units remaining') + ': ' + String(usage.prepaid_remaining_units);
       card.appendChild(prepaid);
+      if (usage.allowance_mode === 'limited' && Number.isSafeInteger(usage.total_remaining_units)) {
+        const totalRemaining = document.createElement('p');
+        totalRemaining.textContent = t('cloud-ai-usage-total-remaining', 'Total units remaining') + ': ' + String(usage.total_remaining_units);
+        card.appendChild(totalRemaining);
+      }
       const hardCap = document.createElement('p');
       hardCap.textContent = usage.hard_cap_units === null
         ? t('cloud-ai-usage-no-hard-cap', 'No hard cap')

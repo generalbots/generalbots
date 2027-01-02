@@ -239,6 +239,7 @@ cloud-ai-usage-included-remaining = Осталось включённых еди
 cloud-ai-usage-unlimited = Неограниченный лимит
 cloud-ai-usage-allowance-unknown = Размер лимита недоступен.
 cloud-ai-usage-prepaid-remaining = Осталось предоплаченных единиц
+cloud-ai-usage-total-remaining = Всего осталось единиц
 cloud-ai-usage-hard-cap-remaining = Осталось до жёсткого лимита
 cloud-ai-usage-no-hard-cap = Без жёсткого лимита
 cloud-ai-usage-key-platform-fee = Применяется отдельная плата платформы.

@@ -71,12 +71,13 @@ function usage(id) {
   assert(peak <= 3 && peak > 1, `detail fan-out is bounded (peak ${peak})`);
 
   assert(HTML.includes("usage.allowance_mode === 'limited'") && HTML.includes("usage.allowance_mode === 'unlimited'"), "unknown and unlimited allowances do not render zero as balance");
-  assert(!HTML.includes("usage.total_remaining_units"), "included and prepaid balances render separately");
+  assert(HTML.includes("usage.allowance_mode === 'limited' && Number.isSafeInteger(usage.total_remaining_units)"), "combined remaining units are visible alongside the included and prepaid breakdown");
+  assert(HTML.includes("cloud-ai-usage-total-remaining"), "combined balance has a localized label");
   assert(HTML.includes("usage.hard_cap_remaining_units"), "actual remaining hard cap is shown");
   assert(HTML.includes("usage.key_ownership === 'provider_paid'") && HTML.includes("cloud-ai-usage-key-platform-fee"), "platform fees are not labeled provider-funded");
   const locales = ["en", "pt-BR", "de", "es", "fr", "it", "ja", "ko", "ru", "zh-CN"];
   const keys = ["cloud-ai-usage-included-remaining", "cloud-ai-usage-unlimited", "cloud-ai-usage-allowance-unknown",
-    "cloud-ai-usage-prepaid-remaining", "cloud-ai-usage-hard-cap-remaining", "cloud-ai-usage-no-hard-cap",
+    "cloud-ai-usage-prepaid-remaining", "cloud-ai-usage-total-remaining", "cloud-ai-usage-hard-cap-remaining", "cloud-ai-usage-no-hard-cap",
     "cloud-ai-usage-key-platform-fee", "cloud-ai-usage-charge-included", "cloud-ai-usage-charge-prepaid",
     "cloud-ai-usage-charge-overage", "cloud-ai-usage-charge-consent", "cloud-ai-usage-charge-blocked", "cloud-ai-usage-charge-byok"];
   for (const locale of locales) {
