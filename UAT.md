@@ -79,8 +79,9 @@ directory private and out of artifacts. The browser uses the normal
 must match the authenticated email, ID and organization. After both first
 logins the launcher uses the local stack’s OpenBao and PostgreSQL clients to
 assign ordinary membership in a dedicated UAT tenant, organization and active
-branch. That branch gets a finite allowance of 10,000 API calls per day for
-desktop polling. The launcher renews the sessions after adding memberships and checks Drive before and after
+branch. Alice and Bob share a local allowance of 1,000,000 API calls per day
+for desktop polling. The launcher raises smaller finite limits on existing UAT
+branches and preserves higher or unlimited settings. The launcher renews the sessions after adding memberships and checks Drive before and after
 reload. It refuses an account already bound to another organization.
 
 Anyone who can

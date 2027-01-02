@@ -101,7 +101,10 @@ def provision(run):
     END $$;
     -- Two running desktops poll throughout UAT. Keep a finite test-only budget.
     INSERT INTO billing_quota_settings (branch_id,quota_key,quota_limit)
-      VALUES ('{branch}','api_calls_per_day',10000) ON CONFLICT DO NOTHING;
+      VALUES ('{branch}','api_calls_per_day',1000000)
+      ON CONFLICT (branch_id, quota_key) DO UPDATE
+        SET quota_limit = EXCLUDED.quota_limit, updated_at = NOW()
+        WHERE billing_quota_settings.quota_limit BETWEEN 0 AND EXCLUDED.quota_limit - 1;
     COMMIT;
     """
     # Pin both clients to loopback and exclude inherited connection overrides.

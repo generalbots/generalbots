@@ -30,7 +30,7 @@
     },
     "quota": {
       "key": "api_calls_per_day",
-      "limit": 10000
+      "limit": 1000000
     }
   },
   "locales": ["en", "it", "ru", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"],
